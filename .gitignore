@@ -1,0 +1,10 @@
+.superpowers/
+.local/
+target/
+node_modules/
+unpackage/
+dist/
+.env
+*.jks
+*.p12
+*.mobileprovision
