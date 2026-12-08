@@ -22,11 +22,13 @@ public class AccountService {
         this.db = db;
     }
 
+    @org.springframework.transaction.annotation.Transactional
     public Profile register(String username, String password) {
         create(username, password, "RESIDENT");
         return profileByUsername(username).orElseThrow();
     }
 
+    @org.springframework.transaction.annotation.Transactional
     public void bootstrapAdmin(String username, String password) {
         if (!username.matches("[a-zA-Z0-9_.-]{3,64}")) {
             throw new IllegalStateException("Invalid bootstrap username");
@@ -53,6 +55,7 @@ public class AccountService {
         try {
             db.update("INSERT INTO carbon_account (username, password_hash, display_name, role) VALUES (?, ?, ?, ?)",
                 username, hash, username, role);
+            db.update("INSERT INTO resident_affiliation(account_id) SELECT id FROM carbon_account WHERE username=?", username);
         } catch (DuplicateKeyException ex) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Username already exists");
         }
