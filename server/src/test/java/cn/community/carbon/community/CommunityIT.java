@@ -77,7 +77,12 @@ class CommunityIT {
             assertThat(java.util.List.of(attempts.get(0).get(20,TimeUnit.SECONDS),attempts.get(1).get(20,TimeUnit.SECONDS)))
                 .containsExactlyInAnyOrder(201,409);
         } finally { pool.shutdownNow(); }
-        JsonNode pending=call(get(ME),member,null,200).get("pending");
+        JsonNode awaiting=call(get(ME),member,null,200);
+        assertThat(awaiting.get("membershipId").isNull()).isTrue();
+        assertThat(awaiting.get("communityId").isNull()).isTrue();
+        assertThat(awaiting.get("balance").isNull()).isTrue();
+        JsonNode pending=awaiting.get("pending");
+        assertThat(pending.get("status").asText()).isEqualTo("PENDING");
         long id=pending.get("id").asLong(), c=pending.get("communityId").asLong();
         User own=c==ca?a:b, other=c==ca?b:a;
         String decision=admin(c)+"/member-applications/"+id+"/decision";
@@ -105,5 +110,24 @@ class CommunityIT {
         call(get(admin(c)+"/member-applications"),member,null,200);
         call(delete(role),own,null,204);
         call(get(admin(c)+"/member-applications"),member,null,403);
+    }
+
+    @Test void delegatedAdminCanManageActiveLocalMembersAndOwnerIsProtected() throws Exception {
+        User platform=user(true), owner=user(false), delegate=user(false), member=user(false);
+        long community=open(owner,platform,details());
+        String base=admin(community), roles=base+"/administrators/";
+        String join="/api/communities/"+community+"/member-applications";
+        long delegationRequest=call(post(join),delegate,null,201).get("id").asLong();
+        call(post(base+"/member-applications/"+delegationRequest+"/decision"),owner,Map.of("approved",true),200);
+        call(put(roles+delegate.id()),owner,null,204);
+        long memberRequest=call(post(join),member,null,201).get("id").asLong();
+        call(put(roles+member.id()),delegate,null,404);
+        call(post(base+"/member-applications/"+memberRequest+"/decision"),delegate,Map.of("approved",true),200);
+        call(put(roles+member.id()),delegate,null,204);
+        call(get(base+"/members"),member,null,200);
+        call(delete(roles+owner.id()),delegate,null,409);
+        call(delete(roles+member.id()),delegate,null,204);
+        call(get(base+"/members"),member,null,403);
+        call(get(base+"/members"),owner,null,200);
     }
 }

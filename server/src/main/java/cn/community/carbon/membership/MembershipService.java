@@ -4,6 +4,7 @@ import cn.community.carbon.community.CommunityApplicationService;
 import java.util.*;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import static org.springframework.http.HttpStatus.*;
@@ -21,6 +22,7 @@ public class MembershipService {
         db.queryForObject("SELECT account_id FROM resident_affiliation WHERE account_id=? FOR UPDATE", Long.class, resident);
     }
 
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Map<String,Object> current(long actor) {
         var row = new LinkedHashMap<>(db.queryForMap("""
             SELECT m.community_id AS communityId,m.id AS membershipId,l.balance FROM resident_affiliation r
@@ -91,10 +93,10 @@ public class MembershipService {
 
     @Transactional
     public void setAdmin(long actor, long community, long resident, boolean enabled) {
+        var owners = db.queryForList("SELECT owner_id FROM community WHERE id=? FOR UPDATE", Long.class, community);
+        if (owners.isEmpty()) throw new ResponseStatusException(FORBIDDEN);
         communities.requireAdmin(actor, community);
-        long owner = db.queryForObject("SELECT owner_id FROM community WHERE id=? FOR UPDATE",Long.class,community);
-        if (actor != owner) throw new ResponseStatusException(FORBIDDEN);
-        if (resident == owner) throw new ResponseStatusException(CONFLICT);
+        if (resident == owners.getFirst()) throw new ResponseStatusException(CONFLICT);
         lockResidentIfMember(community, resident);
         if (enabled) {
             db.update("INSERT INTO community_admin(community_id,account_id) VALUES(?,?) ON DUPLICATE KEY UPDATE account_id=account_id",community,resident);
