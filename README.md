@@ -1,0 +1,35 @@
+# 社区碳普惠积分系统
+
+居民通过参加低碳活动获得社区积分，社区工作人员在网页后台审核申报、管理积分和奖品。项目按[首版设计](docs/superpowers/specs/2026-12-07-community-carbon-design.md)和[实施计划](docs/superpowers/plans/2026-12-07-community-carbon.md)开发。
+
+## 在本地运行管理后台
+
+准备 Java 21、Node.js 22 和 MySQL 8。在 MySQL 中创建空的开发库及专用用户，用户仅获该库的建表和数据读写权限。后端启动时通过 Flyway 依次建表和迁移数据。
+
+在项目根目录打开 PowerShell，将示例库名和用户名替换成自己的开发配置，按提示输入密码。
+
+```powershell
+$env:CARBON_DB_URL = 'jdbc:mysql://127.0.0.1:3306/carbon_dev'
+$env:CARBON_DB_USER = 'carbon_dev'
+$env:CARBON_DB_PASSWORD = [System.Net.NetworkCredential]::new('', (Read-Host '开发库密码' -AsSecureString)).Password
+$env:CARBON_ADMIN_USERNAME = 'platform_operator'
+$env:CARBON_ADMIN_PASSWORD = [System.Net.NetworkCredential]::new('', (Read-Host '新平台运营员密码' -AsSecureString)).Password
+Set-Location server
+.\mvnw.cmd spring-boot:run
+```
+
+首次启动会创建平台运营员；已有运营员的密码会保留。管理员密码至少 8 个字符，最多 72 个 UTF-8 字节。另开一个终端，从项目根目录启动前端。
+
+```powershell
+Set-Location admin
+npm.cmd ci
+npm.cmd run dev
+```
+
+打开终端输出的本机网址。社区负责人在登录页注册账号并提交入驻申请。用另一个浏览器会话以平台运营员登录并审核。负责人点击“刷新权限”，即可进入本社区的居民加入审核和角色管理。前端默认将 API 请求转发至本机 8080 端口。
+
+## 运行测试
+
+后端测试会创建合成账号和社区。准备单独命名、单独授权的空测试库，设置 `CARBON_TEST_DB_URL`、`CARBON_TEST_DB_USER` 和 `CARBON_TEST_DB_PASSWORD`。在 `server` 目录运行 `.\mvnw.cmd test`。缺少任一测试配置时，启动会在数据库连接前终止。
+
+在 `admin` 目录运行 `npm.cmd test` 验证角色导航；运行 `npm.cmd run build` 生成生产静态文件至 `admin/dist`。

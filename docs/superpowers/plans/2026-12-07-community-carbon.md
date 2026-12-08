@@ -43,15 +43,15 @@
 
 ### 1. 启动服务并建立真实登录会话
 
-- [ ] 在 `auth/SessionIT.java` 写注册、重复账号、密码错误、登录、退出后调用受保护接口的测试。预期分别为 201、409、401、200、401。建立最小 Maven 测试工程并运行该测试，确认缺少业务实现时失败。
-- [ ] 创建 `server/pom.xml`、Wrapper、`CarbonApplication.java`、`auth/SessionController.java`、`V1__identity.sql`。采用用户名和密码，密码单向散列。提供 `POST /api/accounts`、`POST /api/sessions`、`DELETE /api/sessions/current`、`GET/PATCH /api/me`。管理员初始授权通过部署方注入，普通注册只授予居民身份。
-- [ ] 在独立 MySQL 测试库运行 SessionIT，并验证空库迁移、已有库重启和健康检查。确保日志无明文密码或令牌。
+- [x] 在 `auth/SessionIT.java` 写注册、重复账号、密码错误、登录、退出后调用受保护接口的测试。预期分别为 201、409、401、200、401。建立最小 Maven 测试工程并运行该测试，确认缺少业务实现时失败。
+- [x] 创建 `server/pom.xml`、Wrapper、`CarbonApplication.java`、`auth/SessionController.java`、`V1__identity.sql`。采用用户名和密码，密码单向散列。提供 `POST /api/accounts`、`POST /api/sessions`、`DELETE /api/sessions/current`、`GET/PATCH /api/me`。管理员初始授权通过部署方注入，普通注册只授予居民身份。
+- [x] 在独立 MySQL 测试库运行 SessionIT，并验证空库迁移、已有库重启和健康检查。确保日志无明文密码或令牌。
 
 ### 2. 建立两个独立运营的社区
 
-- [ ] 在 `community/CommunityIT.java` 验证入驻驳回可重提、通过后负责人取得本社区权限；两份并发加入申请至多一份待审；目标社区审批成功后取得有效归属和零余额账本。
-- [ ] 创建 `community/CommunityApplicationService.java`、`membership/MembershipService.java`、`V2__community_membership.sql`。实现社区目录、入驻申请及平台审核、加入申请及社区审核/驳回/居民撤回。提供 `GET /api/me/membership` 返回当前社区、成员关系编号和待审申请。每居民固定一条归属锁记录，即使尚未入驻也可锁定。
-- [ ] 在 `admin/src/views/CommunityApplications.vue`、`MemberApplications.vue` 接入真实审批接口，提供社区负责人提交入口及本社区管理员角色维护。以两个社区和三个不同权限账号跑通并复测 CommunityIT。
+- [x] 在 `community/CommunityIT.java` 验证入驻驳回可重提、通过后负责人取得本社区权限；两份并发加入申请至多一份待审；目标社区审批成功后取得有效归属和零余额账本。
+- [x] 创建 `community/CommunityApplicationService.java`、`membership/MembershipService.java`、`V2__community_membership.sql`。实现社区目录、入驻申请及平台审核、加入申请及社区审核/驳回/居民撤回。提供 `GET /api/me/membership` 返回当前社区、成员关系编号和待审申请。每居民固定一条归属锁记录，即使尚未入驻也可锁定。
+- [x] 在 `admin/src/views/CommunityApplications.vue`、`MemberApplications.vue` 接入真实审批接口，提供社区负责人提交入口及本社区管理员角色维护。以两个社区和三个不同权限账号跑通并复测 CommunityIT。
 
 ### 3. 发布活动、报名和提交凭证
 
@@ -103,4 +103,4 @@
 
 ## 里程碑
 
-任务 1–6 交付可操作的双端兑换流程，任务 7–9 完成已确认的社区运营与账号生命周期，任务 10 完成发布验收。Windows 可先搭建后端和两个前端；JDK 21、测试库连接、移动构建工具、真机和商店账号在首次使用前分别验证。实施计划中的未勾选项均为待执行项目。
+任务 1–6 交付可操作的双端兑换流程，任务 7–9 完成已确认的社区运营与账号生命周期，任务 10 完成发布验收。Windows 可先搭建后端和两个前端；JDK 21、测试库连接、移动构建工具、真机和商店账号在首次使用前分别验证。任务 1、2 已通过独立复核。最近一次回归包含 8 项 MySQL 集成测试，后台另有 2 项导航测试，Vite 生产构建已通过。已在 Chrome 通过真实后端走通负责人提交入驻、平台审批、管理员审核居民加入，并核对了新账户余额为零。双端真机验收待执行。
