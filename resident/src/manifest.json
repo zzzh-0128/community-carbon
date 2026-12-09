@@ -1,0 +1,28 @@
+{
+  "name": "社区碳普惠",
+  "appid": "__UNI__CARBONLOCAL",
+  "description": "社区低碳活动、积分与兑换",
+  "versionName": "1.0.0",
+  "versionCode": "100",
+  "transformPx": false,
+  "vueVersion": "3",
+  "uniStatistics": { "enable": false },
+  "h5": { "title": "社区碳普惠", "router": { "mode": "hash" } },
+  "app-plus": {
+    "usingComponents": true,
+    "distribute": {
+      "android": {
+        "permissions": [
+          "<uses-permission android:name=\"android.permission.INTERNET\"/>"
+        ]
+      },
+      "ios": {
+        "privacyDescription": {
+          "NSPhotoLibraryUsageDescription": "选择活动凭证照片以提交低碳申报",
+          "NSCameraUsageDescription": "拍摄活动凭证以提交低碳申报"
+        }
+      }
+    }
+  }
+}
+

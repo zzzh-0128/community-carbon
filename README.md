@@ -2,7 +2,25 @@
 
 居民通过参加低碳活动获得社区积分，社区工作人员在网页后台审核申报、管理积分和奖品。项目按[首版设计](docs/superpowers/specs/2026-12-07-community-carbon-design.md)和[实施计划](docs/superpowers/plans/2026-12-07-community-carbon.md)开发。
 
-## 在本地运行管理后台
+## 当前电脑快速启动
+
+当前交付目标为本地运行。项目使用独立的 `carbon_local` 演示库，本机运行配置和平台运营员的登录资料保存在 `.local/settings.json`。该目录已加入 Git 忽略。
+
+在项目根目录打开 PowerShell，运行以下命令启动后端、管理后台和居民端预览。
+
+```powershell
+.\Start-Local.ps1
+```
+
+管理后台打开 http://127.0.0.1:5173，居民端打开 http://127.0.0.1:5174。后端健康检查位于 http://127.0.0.1:8080/actuator/health。运行日志保存在 `.local/logs`。
+
+首次启动后，在另一个终端运行 `Seed-LocalDemo.ps1` 创建本地演示社区、活动、奖品和体验积分。负责人账号为 `demo_owner`，居民账号为 `demo_resident`，密码见 `.local/settings.json` 的 `demoPassword`。同一份演示数据重复初始化时，初始积分按请求编号只记一次。
+
+用 `Stop-Local.ps1` 停止本项目启动的应用进程。源码修改后使用 `Start-Local.ps1 -Build` 重新构建后端。前端开发服务会自动加载源码修改。
+
+iPhone 与电脑连接同一 Wi-Fi 时，用 `Start-Local.ps1 -Lan` 启动，然后在 Safari 中打开电脑的局域网 IPv4 地址和 5174 端口。若 Windows 提示网络访问权限，按实际需要允许当前可信的专用网络访问。
+
+## 在其他环境手动运行管理后台
 
 准备 Java 21、Node.js 22 和 MySQL 8。在 MySQL 中创建空的开发库及专用用户，用户仅获该库的建表和数据读写权限。后端启动时通过 Flyway 依次建表和迁移数据。
 
