@@ -14,7 +14,7 @@
 - 所有积分用整数记账，减排量和换算系数用十进制定点数。以北京时间的行为发生日期归集日、月额度。
 - 申请转入和审批通过前都查未审申报与未完结订单。转入前旧归属持续有效。
 - 真实 MySQL 验证事务、锁、唯一约束与迁移。测试库单独命名和授权。生产密钥、签名材料和真实用户凭证留在发布环境。
-- 首版验证 iOS 和 Android。每个平台分别记录安装测试、商店提审和获批结果。
+- 当前交付验收本机后端、管理后台和居民端 H5；保留 uni-app 跨平台配置。签名安装与商店发布后续安排。
 
 ## 工程目录与执行约定
 
@@ -55,23 +55,23 @@
 
 ### 3. 发布活动、报名和提交凭证
 
-- [ ] 在 `activity/ActivityIT.java` 验证重复报名、活动截止、活动取消、驳回重提和图片权限。取消前已提交记录可审核，取消后报名与新申报关闭，其他社区管理员直接读取图片被拒绝。
-- [ ] 创建 `activity/ActivityService.java`、`claim/ClaimService.java`、`proof/ProofController.java`、`V3__activities_and_claims.sql`。活动关联社区规则版本，提交时冻结系数、依据和积分参数。提供活动查询、编辑、取消、报名名单、报名、申报及撤回接口，报名至多一笔有效申报。上传校验实际图片类型和大小，私有文件凭授权读取。
-- [ ] 在 `admin/src/views/Activities.vue`、`Rules.vue` 实现发布、名单、规则编辑及公示依据。取消时写站内通知供居民读取。在 MySQL 跑通 ActivityIT。
+- [x] 在 `activity/ActivityIT.java` 验证重复报名、活动截止、活动取消、驳回重提和图片权限。取消前已提交记录可审核，取消后报名与新申报关闭，其他社区管理员直接读取图片被拒绝。
+- [x] 创建 `activity/ActivityService.java`、`claim/ClaimService.java`、`proof/ProofController.java`、`V3__activities_and_claims.sql`。活动关联社区规则版本，提交时冻结系数、依据和积分参数。提供活动查询、编辑、取消、报名名单、报名、申报及撤回接口，报名至多一笔有效申报。上传校验实际图片类型和大小，私有文件凭授权读取。
+- [x] 在 `admin/src/views/Activities.vue`、`Rules.vue` 实现发布、名单、规则编辑及公示依据。取消时写站内通知供居民读取。在 MySQL 跑通 ActivityIT。
 
 ### 4. 审核减排记录并入账
 
-- [ ] 在 `points/PointAwardIT.java` 断言基础 2、减排量 1.4、每千克 10，得 16；日余量 5 得 5；月余量 0 仍记减排量。验证重复通过、并发占额度、月底跨日审核以及提交后修改规则。
-- [ ] 创建 `points/PointAwardService.java`、`points/LedgerService.java`、`V4__points_and_quota.sql`。实现 `POST /api/admin/claims/{id}/decision`、`GET /api/me/ledger`、`POST /api/admin/point-adjustments`。事务内锁归属、申报、额度和账户，保存减排量、理论分、实发分、原因和业务来源。人工调分需理由，禁止扣成负数。
-- [ ] 在 `admin/src/views/ClaimReview.vue`、`PointAdjustments.vue` 展示原始申报、依据及计算明细。将 PointAwardIT 的结果与居民账本余额逐条核对。
+- [x] 在 `points/PointAwardIT.java` 断言基础 2、减排量 1.4、每千克 10，得 16；日余量 5 得 5；月余量 0 仍记减排量。验证重复通过、并发占额度、月底跨日审核以及提交后修改规则。
+- [x] 创建 `points/PointAwardService.java`、`points/LedgerService.java`、`V4__points_and_quota.sql`。实现 `POST /api/admin/claims/{id}/decision`、`GET /api/me/ledger`、`POST /api/admin/point-adjustments`。事务内锁归属、申报、额度和账户，保存减排量、理论分、实发分、原因和业务来源。人工调分需理由，禁止扣成负数。
+- [x] 在 `admin/src/views/ClaimReview.vue`、`PointAdjustments.vue` 展示原始申报、依据及计算明细。将 PointAwardIT 的结果与居民账本余额逐条核对。
 
 ### 5. 兑换、退回和领取实物奖品
 
-- [ ] 在 `reward/RedemptionIT.java` 用两个独立连接争一件库存，断言只创建一个成功订单；模拟响应丢失后同请求重试，断言同订单号；取消两次仅退一次分、一次库存。
-- [ ] 创建 `reward/RedemptionService.java`、`V5__rewards_and_orders.sql`、`admin/src/views/Rewards.vue` 和 `Orders.vue`。实现奖品维护、上下架，`POST /api/orders` 接收奖品编号和请求编号，订单快照固定积分价格及领取说明。扣分、扣库存和建单同事务。审核、取消、发放验证前一状态并记录操作人。
-- [ ] 运行 RedemptionIT；另验证余额不足和已下架均无副作用、已完成订单禁止取消、管理员只能发放自己社区的奖品。
+- [x] 在 `reward/RedemptionIT.java` 用两个独立连接争一件库存，断言只创建一个成功订单；模拟响应丢失后同请求重试，断言同订单号；取消两次仅退一次分、一次库存。
+- [x] 创建 `reward/RedemptionService.java`、`V5__rewards_and_orders.sql`、`admin/src/views/Rewards.vue` 和 `Orders.vue`。实现奖品维护、上下架，`POST /api/orders` 接收奖品编号和请求编号，订单快照固定积分价格及领取说明。扣分、扣库存和建单同事务。审核、取消、发放验证前一状态并记录操作人。
+- [x] 运行 RedemptionIT；另验证余额不足和已下架均无副作用、已完成订单禁止取消、管理员只能发放自己社区的奖品。
 
-### 6. 在真机跑通第一次兑换
+### 6. 居民端本地预览与兑换联调
 
 - [ ] 在 `resident/tests/resident-flow.test.ts` 覆盖未加入社区、照片权限被拒后选图重试、兑换超时继续沿用原请求编号、退出后清掉会话。
 - [ ] 建立 `resident/src/pages.json`、`manifest.json`（同在 src 下）、`resident/src/api/client.ts`，实现注册与个人资料、社区申请、活动列表及详情、报名申报、审核状态、积分流水、奖品、订单和领取状态页面。首页显示当前社区；后端返回的实际入账额用于结果页。
@@ -95,7 +95,7 @@
 - [ ] 实现 `account/AccountDeletionService.java`、`V7__deletion_cleanup.sql`、`resident/src/pages/account/delete.vue`。事务内撤回未结申请、取消未领取订单并退分退库存、记录余额放弃、解除归属、使会话和授权读取失效。去标识账务记录并清理个人资料，持久化图片删除任务，按发布方确定的必要留存期限配置清理策略。
 - [ ] 运行 DeletionIT，复验旧令牌和图片链接失效、清理任务可恢复、历史合计可对账。对照实际处理生成隐私说明。
 
-### 10. 部署、签名和商店发布
+### 10. 本地启动、集成验收与交付
 
 - [ ] 建立 `deploy/nginx.conf`、`deploy/env.example`、`release/device-checklist.md`、`release/store-submission.md`。在隔离环境从空库部署 HTTPS 服务与管理后台，完成备份恢复，重跑后端全套 `.\mvnw.cmd verify`、前端测试和构建。
 - [ ] 用发布方标识和签名配置生成 iOS 构建和 Android 签名包。iOS 上传 TestFlight；Android 依渠道生成 APK 或 AAB，验证签名、安装或测试分发。复核正式包指向正式服务，记录构建号与提交版本。
@@ -104,3 +104,7 @@
 ## 里程碑
 
 任务 1–6 交付可操作的双端兑换流程，任务 7–9 完成已确认的社区运营与账号生命周期，任务 10 完成发布验收。Windows 可先搭建后端和两个前端；JDK 21、测试库连接、移动构建工具、真机和商店账号在首次使用前分别验证。任务 1、2 已通过独立复核。最近一次回归包含 8 项 MySQL 集成测试，后台另有 2 项导航测试，Vite 生产构建已通过。已在 Chrome 通过真实后端走通负责人提交入驻、平台审批、管理员审核居民加入，并核对了新账户余额为零。双端真机验收待执行。
+
+## 2026 年 12 月 9 日执行调整
+
+依用户最新指示，任务 6 改为居民端 uni-app 本地 H5 预览，在电脑浏览器完成真实业务联调并提供局域网 iPhone 访问方式。任务 10 当前实施本地启动脚本、开发数据与操作说明、后端全套测试及两个前端构建和浏览器完整流程验收。原任务中的发布与签名步骤保留作为后续工作，当前交付按本节验收。任务 5 已通过 8 项兑换回归和复审，之前全量回归 29 项通过，最新修复新增了同管理员并发订单用例。

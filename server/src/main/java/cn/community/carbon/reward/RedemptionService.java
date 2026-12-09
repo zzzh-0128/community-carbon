@@ -137,11 +137,13 @@ public class RedemptionService {
     }
     private Map<String,Object> detail(long id,boolean locking) {
         var row=new LinkedHashMap<>(required(db.queryForList(ORDERS+" WHERE o.id=?"+(locking?" FOR UPDATE":""),id)));
+        // A current shared read includes a preceding committed transition without
+        // upgrading the operator FK shared lock held by independent approvals.
         row.put("history",db.queryForList("""
             SELECT h.id,h.from_status AS fromStatus,h.to_status AS toStatus,h.operator_id AS operatorId,
               u.display_name AS operatorName,h.reason,h.created_at AS createdAt
             FROM reward_order_history h JOIN carbon_account u ON u.id=h.operator_id WHERE h.order_id=? ORDER BY h.id
-            """+(locking?" FOR UPDATE":""),id));
+            """+(locking?" FOR SHARE":""),id));
         return row;
     }
     @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)

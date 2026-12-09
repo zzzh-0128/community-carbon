@@ -56,3 +56,7 @@
 发布方账号、签名权限、服务域名、首发地区及具体 Android 商店在提审前落实。首个开发里程碑以真机走通一次活动兑换为验收目标，之后补齐转社区异常处理、运营报表和商店发布验收。
 
 参考资料：[uni-app 平台说明](https://uniapp.dcloud.net.cn/app/introduction.html)、[Apple 审核指南](https://developer.apple.com/app-store/review/guidelines/)、[Apple 构建版本上传说明](https://developer.apple.com/help/app-store-connect/manage-builds/upload-builds/)。
+
+## 2026 年 12 月 9 日交付调整
+
+用户将当前目标调整为本地运行。当前验收覆盖本机 Spring Boot、管理后台和同一 uni-app 工程的居民端 H5 预览。电脑浏览器联调是首要验收入口，iPhone 可通过同一局域网打开居民端。保留跨平台 App 工程配置，iOS 签名、真机安装、TestFlight 和商店发布在后续单独安排。当前不以 Apple 开发者账号、Mac 或 Android 真机作为开发前置条件。社区、积分、兑换、转社区、报表和账号注销的业务范围继续按本设计执行。

@@ -234,4 +234,39 @@ class RedemptionIT {
         call(post(rewards(f)+"/"+reward+"/shelf"),other.admin(),Map.of("onShelf",true),403);
         call(post(rewards(f)+"/"+reward+"/shelf"),f.admin(),Map.of("onShelf",1),400);
     }
+
+    @Test void independentOrderApprovalsBySameAdministratorDoNotUpgradeAccountLocks() throws Exception {
+        var f=fixture(100);var second=user();join(second,f.community(),100);
+        long reward=reward(f,20,2,true);
+        long firstOrder=redeem(f,reward,"first-independent",201).path("id").asLong();
+        var next=new Fixture(f.admin(),second,f.community(),db.queryForObject("SELECT membership_id FROM resident_affiliation WHERE account_id=?",Long.class,second.id()));
+        long secondOrder=redeem(next,reward,"second-independent",201).path("id").asLong();
+        try(var lock=dataSource.getConnection();var pool=Executors.newFixedThreadPool(2)) {
+            lock.setAutoCommit(false);
+            // Foreign-key checks and current shared reads are compatible with this
+            // guard. An unnecessary operator-account exclusive upgrade cannot finish.
+            try(var statement=lock.prepareStatement("SELECT id FROM carbon_account WHERE id=? FOR SHARE")) {
+                statement.setLong(1,f.admin().id());try(var result=statement.executeQuery()) { assertThat(result.next()).isTrue(); }
+            }
+            var a=pool.submit(()->transition(f,firstOrder,"decision",Map.of("approved",true),200));
+            var b=pool.submit(()->transition(f,secondOrder,"decision",Map.of("approved",true),200));
+            try {
+                long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(15);
+                List<Map<String,Object>> blocked=List.of();
+                while(System.nanoTime()<deadline && !(a.isDone() && b.isDone())) {
+                    blocked=db.queryForList("SHOW FULL PROCESSLIST").stream()
+                        .filter(row->Objects.toString(row.get("Info"),"").contains("reward_order_history"))
+                        .map(row->Map.<String,Object>of("state",Objects.toString(row.get("State"),""),"sql",Objects.toString(row.get("Info"),""))).toList();
+                    Thread.sleep(20);
+                }
+                assertThat(a.isDone() && b.isDone()).as("both approvals finish while operator account remains shared-locked; blocked queries: %s",blocked).isTrue();
+            } finally { lock.rollback(); }
+            for(var result:List.of(a.get(15,TimeUnit.SECONDS),b.get(15,TimeUnit.SECONDS))) {
+                assertThat(result.path("status").asText()).isEqualTo("READY");
+                assertThat(result.path("history")).hasSize(2);
+                assertThat(result.path("history").get(1).path("operatorId").asLong()).isEqualTo(f.admin().id());
+            }
+        }
+        assertThat(call(get(orders(f)),f.admin(),null,200)).allSatisfy(order->assertThat(order.path("status").asText()).isEqualTo("READY"));
+    }
 }
