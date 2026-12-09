@@ -5,6 +5,8 @@ import { api, sessionKey } from './api.js'
 import { availableViews } from './navigation.js'
 import CommunityApplications from './views/CommunityApplications.vue'
 import MemberApplications from './views/MemberApplications.vue'
+import Activities from './views/Activities.vue'
+import Rules from './views/Rules.vue'
 
 const me = ref(null), communities = ref([]), community = ref(null), view = ref('')
 const registering = ref(false), busy = ref(false)
@@ -74,8 +76,10 @@ onUnmounted(() => window.removeEventListener('session-ended',reset))
   </aside>
   <main><header><span>运营工作台 / {{ selected?.title }}</span><button class="text-link" @click="refresh().catch(()=>{})">刷新权限</button></header>
     <section class="heading"><h1>{{ selected?.title }}</h1>
-    <el-select v-if="['members','roles'].includes(view)" v-model="community" aria-label="管理社区" style="width:210px"><el-option v-for="item in communities" :key="item.id" :value="item.id" :label="item.name" /></el-select></section>
+    <el-select v-if="community && !['platform','onboarding'].includes(view)" v-model="community" aria-label="管理社区" style="width:210px"><el-option v-for="item in communities" :key="item.id" :value="item.id" :label="item.name" /></el-select></section>
     <CommunityApplications v-if="view==='platform' || view==='onboarding'" :key="view" :platform="view==='platform'" />
-    <MemberApplications v-else-if="community" :key="view+'-'+community" :community="community" :roles="view==='roles'" />
+    <MemberApplications v-else-if="community && ['members','roles'].includes(view)" :key="view+'-'+community" :community="community" :roles="view==='roles'" />
+    <Activities v-else-if="view==='activities' && community" :key="community" :community="community" />
+    <Rules v-else-if="view==='rules' && community" :key="community" :community="community" />
   </main></div>
 </template>
