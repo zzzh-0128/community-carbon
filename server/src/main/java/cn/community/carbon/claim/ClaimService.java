@@ -33,6 +33,7 @@ public class ClaimService {
             """,Long.class,activity,member.id());
         if(enrollments.isEmpty()) throw new ResponseStatusException(CONFLICT,"请先报名");
         var now=LocalDateTime.now(ActivityService.BEIJING);
+        if(!now.isBefore(event.end())) throw new ResponseStatusException(CONFLICT,"活动已结束");
         if(quantity.signum()<=0 || quantity.scale()>3 || quantity.compareTo(new BigDecimal("999999999.999"))>0)
             throw new ResponseStatusException(BAD_REQUEST,"行为数量无效");
         if(now.isBefore(event.start()) || date.isBefore(event.start().toLocalDate()) || date.isAfter(event.end().toLocalDate()) || date.isAfter(now.toLocalDate()))

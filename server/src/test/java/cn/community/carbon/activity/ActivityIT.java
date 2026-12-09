@@ -69,8 +69,40 @@ class ActivityIT {
         return bytes.toByteArray();
     }
     MockHttpServletRequestBuilder claim(String activity, byte[] bytes) {
+        return claim(activity,bytes,now().toLocalDate());
+    }
+    MockHttpServletRequestBuilder claim(String activity, byte[] bytes, LocalDate date) {
         return multipart(activity+"/claims").file(new MockMultipartFile("file","proof.png","image/png",bytes))
-            .param("quantity","2.5").param("behaviorDate",now().toLocalDate().toString());
+            .param("quantity","2.5").param("behaviorDate",date.toString());
+    }
+
+    @Test void endedActivityRejectsFirstClaimWithAnEarlierValidBehaviorDate() throws Exception {
+        endedActivityRejectsClaim(false);
+    }
+
+    @Test void endedActivityRejectsRejectedClaimResubmission() throws Exception {
+        endedActivityRejectsClaim(true);
+    }
+
+    void endedActivityRejectsClaim(boolean resubmission) throws Exception {
+        User owner=user(), resident=user();
+        long community=community(owner); join(resident,community);
+        String admin="/api/admin/communities/"+community;
+        long version=call(post(admin+"/rules"),owner,rule("0.56"),201).get("id").asLong();
+        long id=call(post(admin+"/activities"),owner,event(version,now().plusDays(1)),201).get("id").asLong();
+        String activity="/api/me/activities/"+id;
+        call(post(activity+"/enrollments"),resident,null,201);
+        LocalDate behaviorDate=now().minusDays(1).toLocalDate();
+        if(resubmission) {
+            long claim=call(claim(activity,image(),behaviorDate),resident,null,201).get("id").asLong();
+            db.update("UPDATE carbon_claim SET status='REJECTED',reason='截图模糊' WHERE id=?",claim);
+        }
+        var ended=new HashMap<>(event(version,now().minusHours(2)));
+        ended.put("endsAt",now().minusHours(1).toString());
+        call(put(admin+"/activities/"+id),owner,ended,204);
+
+        call(claim(activity,image(),behaviorDate),resident,null,409);
+        assertThat(call(get("/api/me/claims"),resident,null,200)).hasSize(resubmission?1:0);
     }
 
     @Test void enrollmentAndCancellationRespectCommunityAndDeadline() throws Exception {
