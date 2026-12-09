@@ -23,6 +23,7 @@ class PointAwardIT {
     @Autowired JdbcTemplate db;
     @Autowired ObjectMapper json;
     @Autowired AccountService accounts;
+    @Autowired javax.sql.DataSource dataSource;
     record User(long id,String token) {}
     record Fixture(User admin,User resident,long community,long membership,long rule) {}
     User user() throws Exception {
@@ -138,6 +139,57 @@ class PointAwardIT {
             start.countDown(); a.get(15,TimeUnit.SECONDS);b.get(15,TimeUnit.SECONDS);
         }
         assertThat(balance(f)).isEqualTo(16);
+        assertThat(call(get("/api/me/ledger"),f.resident(),null,200).get("entries")).hasSize(1);
+    }
+
+    // Both HTTP transactions establish their snapshots before queueing for the same lock.
+    // Watching MySQL's own process list makes this ordering explicit rather than timing a sleep.
+    List<JsonNode> concurrentBehindAffiliationLock(Fixture f,Callable<JsonNode> request) throws Exception {
+        try(var lock=dataSource.getConnection();var pool=Executors.newFixedThreadPool(2)) {
+            lock.setAutoCommit(false);
+            try(var statement=lock.prepareStatement("SELECT membership_id FROM resident_affiliation WHERE account_id=? FOR UPDATE")) {
+                statement.setLong(1,f.resident().id());
+                try(var result=statement.executeQuery()) { assertThat(result.next()).isTrue(); }
+            }
+            var first=pool.submit(request);var second=pool.submit(request);
+            try {
+                long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(10);
+                long waiting=0;
+                while(System.nanoTime()<deadline) {
+                    waiting=db.queryForList("SHOW FULL PROCESSLIST").stream()
+                        .map(row->Objects.toString(row.get("Info"),""))
+                        .filter(sql->sql.contains("resident_affiliation") && sql.contains("FOR UPDATE")).count();
+                    if(waiting>=2) break;
+                    Thread.sleep(20);
+                }
+                assertThat(waiting).as("two HTTP requests reached the held affiliation lock").isGreaterThanOrEqualTo(2);
+            } finally { lock.rollback(); }
+            return List.of(first.get(15,TimeUnit.SECONDS),second.get(15,TimeUnit.SECONDS));
+        }
+    }
+
+    @Test void waitingDuplicateApprovalReturnsCommittedFinalResultToBothCallers() throws Exception {
+        var f=fixture(100,200);long id=claim(f,today(),"2.5");
+        for(var response:concurrentBehindAffiliationLock(f,()->approve(f,id))) {
+            assertThat(response.path("status").asText()).isEqualTo("APPROVED");
+            assertThat(response.path("carbonKg").decimalValue()).isEqualByComparingTo("1.4");
+            assertThat(response.path("theoreticalPoints").asLong()).isEqualTo(16);
+            assertThat(response.path("awardedPoints").asLong()).isEqualTo(16);
+        }
+        assertThat(balance(f)).isEqualTo(16);
+        assertThat(call(get("/api/me/ledger"),f.resident(),null,200).get("entries")).hasSize(1);
+    }
+
+    @Test void waitingDuplicateAdjustmentReturnsSameCommittedEntryToBothCallers() throws Exception {
+        var f=fixture(100,200);String request=UUID.randomUUID().toString();
+        var responses=concurrentBehindAffiliationLock(f,()->adjustment(f,10,"补录",request,200));
+        assertThat(responses.get(0).path("id").asLong()).isPositive().isEqualTo(responses.get(1).path("id").asLong());
+        for(var response:responses) {
+            assertThat(response.path("delta").asLong()).isEqualTo(10);
+            assertThat(response.path("balanceAfter").asLong()).isEqualTo(10);
+            assertThat(response.path("requestId").asText()).isEqualTo(request);
+        }
+        assertThat(balance(f)).isEqualTo(10);
         assertThat(call(get("/api/me/ledger"),f.resident(),null,200).get("entries")).hasSize(1);
     }
     @Test void quotaSurvivesMembershipPeriodAndOldLedgerCannotBeAdjusted() throws Exception {

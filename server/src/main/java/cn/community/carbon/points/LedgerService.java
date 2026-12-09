@@ -65,7 +65,9 @@ public class LedgerService {
           c.rule_version_id AS ruleVersionId,c.behavior_date AS behaviorDate,c.category
         FROM points_ledger l LEFT JOIN carbon_claim c ON l.source_type='CLAIM' AND c.id=l.source_id
         """;
-    public Map<String,Object> entry(long id) { return db.queryForMap(ENTRIES+" WHERE l.id=?",id); }
+    // A duplicate may have waited behind another commit after creating its RR snapshot.
+    // Return the current committed row, just like the idempotency lookup above.
+    private Map<String,Object> entry(long id) { return db.queryForMap(ENTRIES+" WHERE l.id=? FOR UPDATE",id); }
 
     @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
     public Map<String,Object> mine(long actor) {

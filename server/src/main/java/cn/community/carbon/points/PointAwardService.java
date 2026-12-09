@@ -83,7 +83,7 @@ public class PointAwardService {
     private Map<String,Object> result(long id) {
         return db.queryForMap("""
             SELECT id,status,carbon_kg AS carbonKg,theoretical_points AS theoreticalPoints,awarded_points AS awardedPoints,
-              reason,reviewer_id AS reviewerId,decided_at AS decidedAt FROM carbon_claim WHERE id=?
+              reason,reviewer_id AS reviewerId,decided_at AS decidedAt FROM carbon_claim WHERE id=? FOR UPDATE
             """,id);
     }
 }
