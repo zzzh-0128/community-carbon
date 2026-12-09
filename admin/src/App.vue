@@ -9,6 +9,8 @@ import Activities from './views/Activities.vue'
 import Rules from './views/Rules.vue'
 import ClaimReview from './views/ClaimReview.vue'
 import PointAdjustments from './views/PointAdjustments.vue'
+import Rewards from './views/Rewards.vue'
+import Orders from './views/Orders.vue'
 
 const me = ref(null), communities = ref([]), community = ref(null), view = ref('')
 const registering = ref(false), busy = ref(false)
@@ -85,5 +87,7 @@ onUnmounted(() => window.removeEventListener('session-ended',reset))
     <Rules v-else-if="view==='rules' && community" :key="community" :community="community" />
     <ClaimReview v-else-if="view==='claims' && community" :key="community" :community="community" />
     <PointAdjustments v-else-if="view==='adjustments' && community" :key="community" :community="community" />
+    <Rewards v-else-if="view==='rewards' && community" :key="community" :community="community" />
+    <Orders v-else-if="view==='orders' && community" :key="community" :community="community" />
   </main></div>
 </template>

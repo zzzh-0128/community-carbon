@@ -7,7 +7,9 @@ export function availableViews(role, communities) {
     { id: 'activities', title: '活动管理' },
     { id: 'rules', title: '积分规则' },
     { id: 'claims', title: '减排申报审核' },
-    { id: 'adjustments', title: '积分账本与调分' }
+    { id: 'adjustments', title: '积分账本与调分' },
+    { id: 'rewards', title: '奖品管理' },
+    { id: 'orders', title: '兑换订单' }
   )
   return views
 }
