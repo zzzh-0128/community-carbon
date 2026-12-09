@@ -13,7 +13,8 @@ function Call-Api($Method, $Path, $Token, $Body) {
         $parameters.ContentType = 'application/json; charset=utf-8'
         $parameters.Body = [Text.Encoding]::UTF8.GetBytes(($Body | ConvertTo-Json -Depth 8))
     }
-    Invoke-RestMethod @parameters
+    $result = Invoke-RestMethod @parameters
+    return $result
 }
 function Demo-Session($Username) {
     try {
