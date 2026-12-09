@@ -70,6 +70,10 @@ public class ClaimService {
           c.account_id AS accountId,u.display_name AS displayName,c.status,c.reason,c.quantity,c.behavior_date AS behaviorDate,
           c.rule_version_id AS ruleVersionId,c.category,c.unit,c.coefficient,c.basis,c.base_points AS basePoints,
           c.points_per_kg AS pointsPerKg,c.daily_limit AS dailyLimit,c.monthly_limit AS monthlyLimit,
+          (c.quantity*c.coefficient) AS estimatedCarbonKg,
+          FLOOR(c.base_points+c.quantity*c.coefficient*c.points_per_kg) AS estimatedPoints,
+          c.carbon_kg AS carbonKg,c.theoretical_points AS theoreticalPoints,c.awarded_points AS awardedPoints,
+          c.reviewer_id AS reviewerId,c.decided_at AS decidedAt,
           c.submitted_at AS submittedAt,a.id AS activityId,a.title AS activityTitle,p.id AS proofId
         FROM carbon_claim c JOIN activity_enrollment e ON e.id=c.enrollment_id JOIN activity a ON a.id=e.activity_id
         JOIN carbon_account u ON u.id=c.account_id LEFT JOIN claim_proof p ON p.claim_id=c.id

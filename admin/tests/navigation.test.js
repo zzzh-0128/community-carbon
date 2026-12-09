@@ -6,5 +6,5 @@ test('platform reviewer can review community applications', () => {
 })
 test('community administration requires a server-granted community', () => {
   assert.deepEqual(availableViews('RESIDENT', []).map(view => view.id), ['onboarding'])
-  assert.deepEqual(availableViews('RESIDENT', [{id:7}]).map(view => view.id), ['members','roles','activities','rules','onboarding'])
+  assert.deepEqual(availableViews('RESIDENT', [{id:7}]).map(view => view.id), ['members','roles','activities','rules','claims','adjustments','onboarding'])
 })
