@@ -30,6 +30,7 @@ const activities = ref<Row[]>([]);
 const claims = ref<Row[]>([]);
 const rewards = ref<Row[]>([]);
 const orders = ref<Row[]>([]);
+const pendingRedemptions = ref(api.pendingRedemptions());
 const notices = ref<Row[]>([]);
 const ledger = ref<Ledger>({
   accounts: [],
@@ -99,6 +100,7 @@ api.onSessionEnd(() => {
   claims.value = [];
   rewards.value = [];
   orders.value = [];
+  pendingRedemptions.value = [];
   notices.value = [];
   ledger.value = {
     accounts: [],
@@ -133,7 +135,7 @@ async function refresh() {
     api.get("/communities"),
     api.get("/me/ledger"),
     api.get("/me/claims"),
-    api.get("/me/orders"),
+    loadOrders(),
     api.get("/me/notices"),
   ]);
   profile.value = p;
@@ -155,6 +157,13 @@ async function refresh() {
     activities.value = [];
     rewards.value = [];
   }
+}
+async function loadOrders() {
+  const owned = await api.get<Row[]>("/me/orders");
+  api.reconcileRedemptions(owned as { rewardId: number; requestId: string }[]);
+  orders.value = owned;
+  pendingRedemptions.value = api.pendingRedemptions();
+  return owned;
 }
 async function authenticate() {
   await run(async () => {
@@ -182,6 +191,7 @@ async function open(type: string, row?: Row) {
       if (detail.value?.hasImage) await loadImage(`/rewards/${row!.id}/image`);
     }
     if (type === "order") detail.value = await api.get(`/me/orders/${row!.id}`);
+    if (type === "orders") await loadOrders();
   });
 }
 async function loadImage(path: string) {
@@ -205,13 +215,24 @@ async function submitClaim() {
     success.value = "申报已提交，请等待社区审核";
   });
 }
-async function redeem() {
+async function redeem(rewardId: number) {
   await run(async () => {
-    const order = await api.redeem(detail.value!.id);
-    await refresh();
+    let order: Row;
+    try {
+      order = await api.redeem(rewardId);
+    } finally {
+      pendingRedemptions.value = api.pendingRedemptions();
+    }
     detailType.value = "order";
     detail.value = order;
-    success.value = "兑换成功，请等待审核后按领取说明到场领取";
+    success.value = "兑换结果已确认，请查看订单状态和领取说明";
+    try {
+      await refresh();
+    } catch (e) {
+      if (logged.value)
+        error.value = `兑换结果已确认，其他数据暂未刷新：${(e as Error).message}`;
+      else success.value = "";
+    }
   });
 }
 async function join(id: number) {
@@ -271,20 +292,26 @@ onMounted(() => {
           </button>
         </view>
         <text class="label">账号</text>
-        <input class="form-input"
+        <input
+          class="form-input"
           v-model="username"
           placeholder="3–64 位字母、数字或 _ . -"
           maxlength="64"
         />
         <text class="label">密码</text>
-        <input class="form-input"
+        <input
+          class="form-input"
           v-model="password"
           password
           placeholder="请输入密码"
           maxlength="72"
           @confirm="authenticate"
         />
-        <button class="ui-button primary" :disabled="busy" @click="authenticate">
+        <button
+          class="ui-button primary"
+          :disabled="busy"
+          @click="authenticate"
+        >
           {{ busy ? "正在连接…" : mode }}
         </button>
         <text class="note">注册成功后自动登录，加入社区即可参与活动。</text>
@@ -317,7 +344,9 @@ onMounted(() => {
             </view>
             <view class="hero-bottom">
               <text>累计减排 {{ ledger.carbonKg }} kgCO₂e</text>
-              <button class="ui-button light" @click="open('ledger')">查看账本 ↗</button>
+              <button class="ui-button light" @click="open('ledger')">
+                查看账本 ↗
+              </button>
             </view>
           </view>
           <view v-if="gate" class="card gate">
@@ -345,7 +374,9 @@ onMounted(() => {
           </view>
           <view class="section-head">
             <text class="title">一起行动</text>
-            <button class="ui-button link" @click="tab = '活动'">全部活动 →</button>
+            <button class="ui-button link" @click="tab = '活动'">
+              全部活动 →
+            </button>
           </view>
           <view v-if="!activities.length" class="empty">{{
             gate || "社区还没有发布活动，稍后再来看看。"
@@ -394,7 +425,9 @@ onMounted(() => {
         <template v-if="tab === '兑换'">
           <view class="section-head">
             <text class="muted">可用 {{ member.balance ?? 0 }} 积分</text>
-            <button class="ui-button link" @click="open('orders')">我的订单 →</button>
+            <button class="ui-button link" @click="open('orders')">
+              我的订单 →
+            </button>
           </view>
           <view v-if="!rewards.length" class="empty">{{
             gate || "社区暂未上架奖品"
@@ -518,7 +551,8 @@ onMounted(() => {
           >
             <text class="title">提交行为凭证</text>
             <text class="label">实际数量（{{ detail.unit }}）</text>
-            <input class="form-input"
+            <input
+              class="form-input"
               v-model="quantity"
               type="digit"
               placeholder="填写实际发生数量"
@@ -679,7 +713,7 @@ onMounted(() => {
                   (detail.stock < 1 ||
                     Number(member.balance || 0) < detail.points))
               "
-              @click="redeem"
+              @click="redeem(detail.id)"
             >
               {{
                 api.pendingRedemption(detail.id) ? "继续确认原兑换" : "确认兑换"
@@ -688,7 +722,24 @@ onMounted(() => {
           </view>
         </template>
         <template v-if="detailType === 'orders'">
-          <view v-if="!orders.length" class="empty">还没有兑换订单</view>
+          <view v-for="p in pendingRedemptions" :key="p.requestId" class="card">
+            <text class="title">待确认的兑换 · 奖品 #{{ p.rewardId }}</text>
+            <text class="note"
+              >上次提交结果尚未确认。即使奖品已下架，也可沿用原编号继续确认。</text
+            >
+            <button
+              class="ui-button primary"
+              :disabled="busy"
+              @click="redeem(p.rewardId)"
+            >
+              继续确认原兑换
+            </button>
+          </view>
+          <view
+            v-if="!orders.length && !pendingRedemptions.length"
+            class="empty"
+            >还没有兑换订单</view
+          >
           <view
             v-for="o in orders"
             :key="o.id"
@@ -778,7 +829,8 @@ onMounted(() => {
             <text class="label">账号</text>
             <text>{{ profile?.username }}</text>
             <text class="label">显示名称</text>
-            <input class="form-input"
+            <input
+              class="form-input"
               v-model="displayName"
               maxlength="64"
               placeholder="填写显示名称"
@@ -801,7 +853,8 @@ onMounted(() => {
         </template>
       </template>
       <view class="bottom-nav">
-        <button class="ui-button"
+        <button
+          class="ui-button"
           v-for="(t, i) in tabs"
           :key="t"
           :class="{ active: tab === t && !detail }"
@@ -828,4 +881,3 @@ onMounted(() => {
     >
   </view>
 </template>
-

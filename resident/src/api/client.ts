@@ -183,6 +183,22 @@ export function createResidentClient(adapter: UniAdapter, base = "/api") {
     pendingRedemption(id: number): string | undefined {
       return (adapter.getStorageSync(intentKey) || {})[id];
     },
+    pendingRedemptions(): { rewardId: number; requestId: string }[] {
+      const intents: Record<string, string> =
+        adapter.getStorageSync(intentKey) || {};
+      return Object.entries(intents).map(([id, requestId]) => ({
+        rewardId: Number(id),
+        requestId,
+      }));
+    },
+    reconcileRedemptions(orders: { rewardId: number; requestId: string }[]) {
+      const intents = { ...(adapter.getStorageSync(intentKey) || {}) };
+      for (const order of orders) {
+        if (intents[order.rewardId] === order.requestId)
+          delete intents[order.rewardId];
+      }
+      adapter.setStorageSync(intentKey, intents);
+    },
     async redeem(rewardId: number) {
       const version = generation;
       const intents = {
