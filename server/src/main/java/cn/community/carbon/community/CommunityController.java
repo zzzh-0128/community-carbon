@@ -24,9 +24,11 @@ public class CommunityController {
     }
     private final CommunityApplicationService communities;
     private final MembershipService members;
-    public CommunityController(CommunityApplicationService communities, MembershipService members) {
+    private final cn.community.carbon.membership.TransferService transfers;
+    public CommunityController(CommunityApplicationService communities, MembershipService members, cn.community.carbon.membership.TransferService transfers) {
         this.communities = communities;
         this.members = members;
+        this.transfers = transfers;
     }
     private long actor() { return StpUtil.getLoginIdAsLong(); }
 
@@ -56,6 +58,11 @@ public class CommunityController {
     @PostMapping("/communities/{community}/member-applications")
     @ResponseStatus(CREATED)
     public Map<String,Long> join(@PathVariable long community) { return Map.of("id",members.apply(actor(), community)); }
+    @GetMapping("/communities/{community}/transfer-applications/preview")
+    public Map<String,Object> transferPreview(@PathVariable long community) { return transfers.preview(actor(),community); }
+    @PostMapping("/communities/{community}/transfer-applications")
+    @ResponseStatus(CREATED)
+    public Map<String,Long> transfer(@PathVariable long community) { return Map.of("id",transfers.apply(actor(),community)); }
     @DeleteMapping("/me/member-applications/{id}")
     @ResponseStatus(NO_CONTENT)
     public void withdraw(@PathVariable long id) { members.withdraw(actor(), id); }
@@ -75,3 +82,4 @@ public class CommunityController {
     @ResponseStatus(NO_CONTENT)
     public void demote(@PathVariable long community,@PathVariable long id) { members.setAdmin(actor(),community,id,false); }
 }
+

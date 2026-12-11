@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
+import TransferPanel from "../community/transfer.vue";
 import {
   beijingDate,
   createResidentClient,
@@ -243,6 +244,11 @@ async function join(id: number) {
   });
 }
 async function withdrawApplication() {
+  const confirmed = await new Promise<boolean>(resolve => uni.showModal({
+    title: "撤回归属申请", content: "确认撤回待审申请？原社区归属与积分不会改变。",
+    confirmText: "确认撤回", success: r => resolve(!!r.confirm), fail: () => resolve(false)
+  }));
+  if (!confirmed) return;
   await run(async () => {
     await api.request(
       `/me/member-applications/${member.value.pending!.id}`,
@@ -797,12 +803,13 @@ onMounted(() => {
               :disabled="busy"
               @click="withdrawApplication"
             >
-              撤回加入申请
+              撤回{{ member.pending?.applicationType === "TRANSFER" ? "转入" : "加入" }}申请
             </button>
           </view>
-          <text class="title spaced">社区目录</text>
+          <TransferPanel :api="api" :membership="member" :directory="directory" :reload="refresh" @history="open('ledger')" />
+          <text v-if="!member.communityId" class="title spaced">社区目录</text>
           <view v-if="!directory.length" class="empty">暂无已入驻社区</view>
-          <view v-for="c in directory" :key="c.id" class="card">
+          <view v-for="c in member.communityId ? [] : directory" :key="c.id" class="card">
             <text class="title">{{ c.name }}</text>
             <text>{{ c.description }}</text>
             <button
@@ -881,3 +888,4 @@ onMounted(() => {
     >
   </view>
 </template>
+

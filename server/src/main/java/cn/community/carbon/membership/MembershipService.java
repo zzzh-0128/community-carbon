@@ -13,13 +13,16 @@ import static org.springframework.http.HttpStatus.*;
 public class MembershipService {
     private final JdbcTemplate db;
     private final CommunityApplicationService communities;
-    public MembershipService(JdbcTemplate db, CommunityApplicationService communities) {
+    private final TransferService transfers;
+    public MembershipService(JdbcTemplate db, CommunityApplicationService communities, TransferService transfers) {
         this.db = db;
         this.communities = communities;
+        this.transfers = transfers;
     }
 
     private void lockResident(long resident) {
-        db.queryForObject("SELECT account_id FROM resident_affiliation WHERE account_id=? FOR UPDATE", Long.class, resident);
+        if (db.queryForList("SELECT account_id FROM resident_affiliation WHERE account_id=? FOR UPDATE", Long.class, resident).isEmpty())
+            throw new ResponseStatusException(NOT_FOUND);
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -29,8 +32,13 @@ public class MembershipService {
             LEFT JOIN membership m ON r.membership_id=m.id LEFT JOIN membership_ledger l ON m.id=l.membership_id
             WHERE r.account_id=?
             """, actor));
-        row.put("pending", db.queryForList("SELECT id,community_id AS communityId,status FROM member_application WHERE pending_account=?", actor)
+        row.put("pending", db.queryForList("SELECT id,community_id AS communityId,status,application_type AS applicationType FROM member_application WHERE pending_account=?", actor)
                 .stream().findFirst().orElse(null));
+        row.put("applications", db.queryForList("""
+            SELECT a.id,a.community_id AS communityId,c.name AS communityName,a.status,a.reason,
+              a.application_type AS applicationType,a.submitted_at AS createdAt
+            FROM member_application a JOIN community c ON c.id=a.community_id WHERE a.account_id=? ORDER BY a.id DESC
+            """, actor));
         return row;
     }
 
@@ -55,8 +63,8 @@ public class MembershipService {
     public List<Map<String,Object>> applications(long actor, long community) {
         communities.requireAdmin(actor, community);
         return db.queryForList("""
-            SELECT a.id,u.display_name AS displayName,u.username,a.status,a.reason,a.submitted_at AS createdAt
-            FROM member_application a JOIN carbon_account u ON u.id=a.account_id
+            SELECT a.id,u.display_name AS displayName,u.username,a.status,a.reason,a.submitted_at AS createdAt,a.application_type AS applicationType,c.name AS sourceCommunityName
+            FROM member_application a JOIN carbon_account u ON u.id=a.account_id LEFT JOIN membership m ON m.id=a.source_membership_id LEFT JOIN community c ON c.id=m.community_id
             WHERE a.community_id=? ORDER BY a.id DESC
             """, community);
     }
@@ -68,6 +76,10 @@ public class MembershipService {
         if (residents.isEmpty()) throw new ResponseStatusException(NOT_FOUND);
         long resident = residents.getFirst();
         lockResident(resident);
+        var request=db.queryForMap("SELECT application_type,source_membership_id,status FROM member_application WHERE id=? FOR UPDATE",application);
+        if (!"PENDING".equals(request.get("status"))) throw new ResponseStatusException(CONFLICT);
+        if (approved && "TRANSFER".equals(request.get("application_type")))
+            transfers.approve(resident,((Number)request.get("source_membership_id")).longValue(),community);
         int updated = db.update("""
             UPDATE member_application SET status=?,reason=?,reviewer_id=?,decided_at=CURRENT_TIMESTAMP
             WHERE id=? AND status='PENDING'
@@ -93,9 +105,12 @@ public class MembershipService {
 
     @Transactional
     public void setAdmin(long actor, long community, long resident, boolean enabled) {
+        communities.requireAdmin(actor, community);
+        lockResident(resident);
         var owners = db.queryForList("SELECT owner_id FROM community WHERE id=? FOR UPDATE", Long.class, community);
         if (owners.isEmpty()) throw new ResponseStatusException(FORBIDDEN);
-        communities.requireAdmin(actor, community);
+        if (db.queryForList("SELECT 1 FROM community_admin WHERE account_id=? AND community_id=? FOR SHARE",actor,community).isEmpty())
+            throw new ResponseStatusException(FORBIDDEN);
         if (resident == owners.getFirst()) throw new ResponseStatusException(CONFLICT);
         lockResidentIfMember(community, resident);
         if (enabled) {
@@ -110,3 +125,5 @@ public class MembershipService {
             throw new ResponseStatusException(NOT_FOUND);
     }
 }
+
+
