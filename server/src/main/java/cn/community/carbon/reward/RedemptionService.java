@@ -15,9 +15,10 @@ import static org.springframework.http.HttpStatus.*;
 public class RedemptionService {
     public record Reward(String name,String description,long points,long stock,boolean onShelf,String instructions,Long expectedStock) {}
     private final JdbcTemplate db;
+    private final cn.community.carbon.audit.AuditService audit;
     private final CommunityApplicationService communities;
     private final LedgerService ledger;
-    public RedemptionService(JdbcTemplate db,CommunityApplicationService communities,LedgerService ledger) {
+    public RedemptionService(JdbcTemplate db,CommunityApplicationService communities,LedgerService ledger,cn.community.carbon.audit.AuditService audit) { this.audit=audit;
         this.db=db;this.communities=communities;this.ledger=ledger;
     }
     private static final String REWARDS="""
@@ -79,19 +80,20 @@ public class RedemptionService {
             db.update("UPDATE reward SET name=?,description=?,points=?,stock=?,on_shelf=?,instructions=? WHERE id=?",
                 reward.name().strip(),reward.description().strip(),reward.points(),reward.stock(),reward.onShelf(),reward.instructions().strip(),id);
         }
-        return Map.of("id",id);
+        audit.record(actor,community,"REWARD_SAVE","REWARD",id,"维护奖品");return Map.of("id",id);
     }
     @Transactional
     public void shelf(long actor,long community,long id,boolean onShelf) {
         communities.requireAdmin(actor,community);
         required(db.queryForList("SELECT id FROM reward WHERE id=? AND community_id=? FOR UPDATE",id,community));
-        db.update("UPDATE reward SET on_shelf=? WHERE id=?",onShelf,id);
+        db.update("UPDATE reward SET on_shelf=? WHERE id=?",onShelf,id);audit.record(actor,community,"REWARD_SHELF","REWARD",id,onShelf?"上架":"下架");
     }
     @Transactional
     public void saveImage(long actor,long community,long id,ClaimImage image) {
         communities.requireAdmin(actor,community);
         if(db.update("UPDATE reward SET image_type=?,image_content=? WHERE id=? AND community_id=?",image.mediaType(),image.content(),id,community)!=1)
             throw new ResponseStatusException(NOT_FOUND);
+        audit.record(actor,community,"REWARD_IMAGE_UPDATE","REWARD",id,"更新奖品图片");
     }
     public ClaimImage image(long actor,long id) {
         var reward=required(db.queryForList("SELECT community_id FROM reward WHERE id=?",id));
@@ -133,7 +135,7 @@ public class RedemptionService {
         return detail(id,true);
     }
     private void history(long id,long community,String from,String to,long actor,String reason) {
-        db.update("INSERT INTO reward_order_history(order_id,community_id,from_status,to_status,operator_id,reason) VALUES(?,?,?,?,?,?)",id,community,from,to,actor,reason);
+        db.update("INSERT INTO reward_order_history(order_id,community_id,from_status,to_status,operator_id,reason) VALUES(?,?,?,?,?,?)",id,community,from,to,actor,reason);audit.record(actor,community,"ORDER_"+to,"ORDER",id,reason);
     }
     private Map<String,Object> detail(long id,boolean locking) {
         var row=new LinkedHashMap<>(required(db.queryForList(ORDERS+" WHERE o.id=?"+(locking?" FOR UPDATE":""),id)));
@@ -188,3 +190,8 @@ public class RedemptionService {
         return detail(id,true);
     }
 }
+
+
+
+
+

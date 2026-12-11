@@ -15,10 +15,11 @@ import static org.springframework.http.HttpStatus.*;
 @Service
 public class ClaimService {
     private final JdbcTemplate db;
+    private final cn.community.carbon.audit.AuditService audit;
     private final ActivityService activities;
     private final CommunityApplicationService communities;
 
-    public ClaimService(JdbcTemplate db,ActivityService activities,CommunityApplicationService communities) {
+    public ClaimService(JdbcTemplate db,ActivityService activities,CommunityApplicationService communities,cn.community.carbon.audit.AuditService audit) { this.audit=audit;
         this.db=db;
         this.activities=activities;
         this.communities=communities;
@@ -46,7 +47,7 @@ public class ClaimService {
             """,enrollments.getFirst(),actor,member.community(),member.id(),quantity,date,event.version());
         long id=db.queryForObject("SELECT LAST_INSERT_ID()",Long.class);
         db.update("INSERT INTO claim_proof(claim_id,community_id,media_type,content) VALUES(?,?,?,?)",id,member.community(),proof.mediaType(),proof.content());
-        return id;
+        audit.record(actor,member.community(),"CLAIM_SUBMIT","CLAIM",id,"提交申报");return id;
     }
 
     @Transactional
@@ -60,7 +61,7 @@ public class ClaimService {
         var event=activities.lockEvent(rows.getFirst(),member.community());
         if(db.update("UPDATE carbon_claim SET status='WITHDRAWN' WHERE id=? AND status='PENDING'",claim)!=1)
             throw new ResponseStatusException(CONFLICT);
-        if("CANCELLED".equals(event.status())) db.update("""
+        audit.record(actor,member.community(),"CLAIM_WITHDRAW","CLAIM",claim,"撤回申报");if("CANCELLED".equals(event.status())) db.update("""
             UPDATE activity_enrollment e JOIN carbon_claim c ON c.enrollment_id=e.id SET e.status='CANCELLED' WHERE c.id=?
             """,claim);
     }
@@ -96,3 +97,6 @@ public class ClaimService {
         return rows.getFirst();
     }
 }
+
+
+

@@ -11,13 +11,14 @@ import static org.springframework.http.HttpStatus.*;
 @Service
 public class CommunityApplicationService {
     private final JdbcTemplate db;
+    private final cn.community.carbon.audit.AuditService audit;
     private static final String APPLICATIONS = """
         SELECT a.id,a.name,a.description,a.contact,a.status,a.reason,a.submitted_at AS createdAt,
                u.display_name AS displayName
         FROM community_application a JOIN carbon_account u ON a.applicant_id=u.id
         """;
 
-    public CommunityApplicationService(JdbcTemplate db) { this.db = db; }
+    public CommunityApplicationService(JdbcTemplate db,cn.community.carbon.audit.AuditService audit) { this.audit=audit; this.db = db; }
 
     public void requireAdmin(long actor, long community) {
         if (db.queryForList("SELECT 1 FROM community_admin WHERE account_id=? AND community_id=?", actor, community).isEmpty())
@@ -53,7 +54,7 @@ public class CommunityApplicationService {
     public long apply(long actor, String name, String description, String contact) {
         db.update("INSERT INTO community_application(applicant_id,name,description,contact) VALUES(?,?,?,?)",
                 actor, name.strip(), description.strip(), contact.strip());
-        return lastId();
+        long id=lastId();audit.record(actor,null,"COMMUNITY_APPLY","COMMUNITY_APPLICATION",id,"申请入驻");return id;
     }
 
     @Transactional
@@ -64,15 +65,19 @@ public class CommunityApplicationService {
         if (!"PENDING".equals(rows.getFirst().get("status"))) throw new ResponseStatusException(CONFLICT);
         db.update("UPDATE community_application SET status=?,reason=?,reviewer_id=?,decided_at=CURRENT_TIMESTAMP WHERE id=?",
                 approved ? "APPROVED" : "REJECTED", reason, actor, application);
-        if (!approved) return Map.of("id", application);
+        if (!approved) {audit.record(actor,null,"COMMUNITY_REJECT","COMMUNITY_APPLICATION",application,reason);return Map.of("id", application);}
         db.update("""
             INSERT INTO community(application_id,name,description,contact,owner_id)
             SELECT id,name,description,contact,applicant_id FROM community_application WHERE id=?
             """, application);
         long community = lastId();
         db.update("INSERT INTO community_admin(community_id,account_id) VALUES(?,?)", community, rows.getFirst().get("applicant_id"));
-        return Map.of("id", application, "communityId", community);
+        audit.record(actor,community,"COMMUNITY_APPROVE","COMMUNITY_APPLICATION",application,reason);return Map.of("id", application, "communityId", community);
     }
 
     private long lastId() { return db.queryForObject("SELECT LAST_INSERT_ID()", Long.class); }
 }
+
+
+
+

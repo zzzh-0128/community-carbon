@@ -13,9 +13,10 @@ import static org.springframework.http.HttpStatus.*;
 @Service
 public class PointAwardService {
     private final JdbcTemplate db;
+    private final cn.community.carbon.audit.AuditService audit;
     private final CommunityApplicationService communities;
     private final LedgerService ledger;
-    public PointAwardService(JdbcTemplate db,CommunityApplicationService communities,LedgerService ledger) {
+    public PointAwardService(JdbcTemplate db,CommunityApplicationService communities,LedgerService ledger,cn.community.carbon.audit.AuditService audit) { this.audit=audit;
         this.db=db;this.communities=communities;this.ledger=ledger;
     }
     private record Claim(long account,long community,long membership,String status,String category,LocalDate date,
@@ -44,7 +45,7 @@ public class PointAwardService {
             throw new ResponseStatusException(CONFLICT,"申报所属成员关系已结束");
         if(!approved) {
             db.update("UPDATE carbon_claim SET status='REJECTED',reason=?,reviewer_id=?,decided_at=CURRENT_TIMESTAMP WHERE id=?",reason.strip(),actor,id);
-            return result(id);
+            audit.record(actor,community,"CLAIM_REJECT","CLAIM",id,reason);return result(id);
         }
         BigDecimal carbon=c.quantity().multiply(c.coefficient());
         long theoretical=carbon.multiply(c.perKg()).add(BigDecimal.valueOf(c.base())).setScale(0,RoundingMode.FLOOR).longValueExact();
@@ -65,7 +66,7 @@ public class PointAwardService {
             UPDATE carbon_claim SET status='APPROVED',carbon_kg=?,theoretical_points=?,awarded_points=?,reason=?,
               reviewer_id=?,decided_at=CURRENT_TIMESTAMP WHERE id=?
             """,carbon,theoretical,awarded,explanation,actor,id);
-        return result(id);
+        audit.record(actor,community,"CLAIM_APPROVE","CLAIM",id,explanation);return result(id);
     }
     private long lockQuota(Claim c,String kind,LocalDate start) {
         db.update("""
@@ -87,3 +88,6 @@ public class PointAwardService {
             """,id);
     }
 }
+
+
+

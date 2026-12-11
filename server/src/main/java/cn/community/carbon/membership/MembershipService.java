@@ -12,9 +12,10 @@ import static org.springframework.http.HttpStatus.*;
 @Service
 public class MembershipService {
     private final JdbcTemplate db;
+    private final cn.community.carbon.audit.AuditService audit;
     private final CommunityApplicationService communities;
     private final TransferService transfers;
-    public MembershipService(JdbcTemplate db, CommunityApplicationService communities, TransferService transfers) {
+    public MembershipService(JdbcTemplate db, CommunityApplicationService communities, TransferService transfers,cn.community.carbon.audit.AuditService audit) { this.audit=audit;
         this.db = db;
         this.communities = communities;
         this.transfers = transfers;
@@ -48,7 +49,7 @@ public class MembershipService {
         if (db.queryForList("SELECT id FROM community WHERE id=?", community).isEmpty()) throw new ResponseStatusException(NOT_FOUND);
         if (!db.queryForList("SELECT 1 FROM membership WHERE active_account=?", actor).isEmpty()) throw new ResponseStatusException(CONFLICT);
         db.update("INSERT INTO member_application(account_id,community_id) VALUES(?,?)", actor, community);
-        return db.queryForObject("SELECT LAST_INSERT_ID()", Long.class);
+        long id=db.queryForObject("SELECT LAST_INSERT_ID()",Long.class);audit.record(actor,community,"MEMBER_APPLY","MEMBER_APPLICATION",id,"申请加入");return id;
     }
 
     @Transactional
@@ -58,6 +59,7 @@ public class MembershipService {
         if (states.isEmpty()) throw new ResponseStatusException(NOT_FOUND);
         if (!states.getFirst().equals("PENDING")) throw new ResponseStatusException(CONFLICT);
         db.update("UPDATE member_application SET status='WITHDRAWN',decided_at=CURRENT_TIMESTAMP WHERE id=?", application);
+        audit.record(actor,db.queryForObject("SELECT community_id FROM member_application WHERE id=?",Long.class,application),"MEMBER_WITHDRAW","MEMBER_APPLICATION",application,"撤回申请");
     }
 
     public List<Map<String,Object>> applications(long actor, long community) {
@@ -85,7 +87,7 @@ public class MembershipService {
             WHERE id=? AND status='PENDING'
             """,approved ? "APPROVED" : "REJECTED",reason,actor,application);
         if (updated != 1) throw new ResponseStatusException(CONFLICT);
-        if (!approved) return;
+        audit.record(actor,community,approved?"MEMBER_APPROVE":"MEMBER_REJECT","MEMBER_APPLICATION",application,reason);if (!approved) return;
         db.update("INSERT INTO membership(account_id,community_id) VALUES(?,?)",resident,community);
         long membership = db.queryForObject("SELECT LAST_INSERT_ID()", Long.class);
         db.update("INSERT INTO membership_ledger(membership_id) VALUES(?)",membership);
@@ -112,7 +114,7 @@ public class MembershipService {
         if (db.queryForList("SELECT 1 FROM community_admin WHERE account_id=? AND community_id=? FOR SHARE",actor,community).isEmpty())
             throw new ResponseStatusException(FORBIDDEN);
         if (resident == owners.getFirst()) throw new ResponseStatusException(CONFLICT);
-        lockResidentIfMember(community, resident);
+        lockResidentIfMember(community, resident);audit.record(actor,community,enabled?"ADMIN_GRANT":"ADMIN_REVOKE","ACCOUNT",resident,"维护社区角色");
         if (enabled) {
             db.update("INSERT INTO community_admin(community_id,account_id) VALUES(?,?) ON DUPLICATE KEY UPDATE account_id=account_id",community,resident);
         } else {
@@ -125,5 +127,10 @@ public class MembershipService {
             throw new ResponseStatusException(NOT_FOUND);
     }
 }
+
+
+
+
+
 
 

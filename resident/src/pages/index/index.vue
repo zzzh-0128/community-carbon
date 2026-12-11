@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import TransferPanel from "../community/transfer.vue";
+import OverviewPanel from "../overview/index.vue";
 import {
   beijingDate,
   createResidentClient,
@@ -33,6 +34,7 @@ const rewards = ref<Row[]>([]);
 const orders = ref<Row[]>([]);
 const pendingRedemptions = ref(api.pendingRedemptions());
 const notices = ref<Row[]>([]);
+const announcements = ref<Row[]>([]);
 const ledger = ref<Ledger>({
   accounts: [],
   entries: [],
@@ -54,6 +56,7 @@ const detailTitles: Record<string, string> = {
   orders: "兑换订单",
   community: "我的社区",
   notices: "社区公告",
+  overview: "个人统计",
   profile: "个人资料",
 };
 const pageTitle = computed(() =>
@@ -103,6 +106,7 @@ api.onSessionEnd(() => {
   orders.value = [];
   pendingRedemptions.value = [];
   notices.value = [];
+  announcements.value = [];
   ledger.value = {
     accounts: [],
     entries: [],
@@ -130,7 +134,7 @@ async function run(work: () => Promise<any>) {
   }
 }
 async function refresh() {
-  const [p, m, d, l, c, o, n] = await Promise.all([
+  const [p, m, d, l, c, o, n, announcementsList] = await Promise.all([
     api.get("/me"),
     api.get("/me/membership"),
     api.get("/communities"),
@@ -138,6 +142,7 @@ async function refresh() {
     api.get("/me/claims"),
     loadOrders(),
     api.get("/me/notices"),
+    api.get("/me/announcements"),
   ]);
   profile.value = p;
   displayName.value = p.displayName;
@@ -147,6 +152,7 @@ async function refresh() {
   claims.value = c;
   orders.value = o;
   notices.value = n;
+  announcements.value = announcementsList;
   if (m.communityId) {
     const [a, r] = await Promise.all([
       api.get("/me/activities"),
@@ -365,6 +371,7 @@ onMounted(() => {
             </button>
           </view>
           <view class="quick-grid">
+            <button class="ui-button" @click="open('overview')">个人统计</button>
             <button class="ui-button" @click="open('claims')">
               <text class="quick-icon">✓</text>
               我的申报
@@ -467,6 +474,7 @@ onMounted(() => {
             </view>
           </view>
           <view class="card menu">
+            <button class="ui-button" @click="open('overview')">个人统计<text>›</text></button>
             <button class="ui-button" @click="open('profile')">
               个人资料
               <text>›</text>
@@ -824,8 +832,17 @@ onMounted(() => {
             </button>
           </view>
         </template>
+        <OverviewPanel v-if="detailType === 'overview'" :api="api" :accounts="ledger.accounts" />
         <template v-if="detailType === 'notices'">
-          <view v-if="!notices.length" class="empty">暂无社区公告</view>
+          <text class="title spaced">当前社区公告</text>
+          <view v-if="!announcements.length" class="empty">当前社区暂无已发布公告</view>
+          <view v-for="n in announcements" :key="'announcement-'+n.id" class="card">
+            <text class="title">{{ n.title }}</text>
+            <text class="body announcement-content">{{ n.content }}</text>
+            <text class="muted">{{ time(n.publishedAt) }}</text>
+          </view>
+          <text class="title spaced">我的活动通知</text>
+          <view v-if="!notices.length" class="empty">暂无个人活动通知</view>
           <view v-for="n in notices" :key="n.id" class="card">
             <text class="body">{{ n.message }}</text>
             <text class="muted">{{ time(n.createdAt) }}</text>

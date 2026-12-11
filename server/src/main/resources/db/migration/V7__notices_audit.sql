@@ -1,0 +1,23 @@
+CREATE TABLE community_announcement (
+ id BIGINT AUTO_INCREMENT PRIMARY KEY,
+ community_id BIGINT NOT NULL,
+ title VARCHAR(120) NOT NULL,
+ content TEXT NOT NULL,
+ status ENUM('DRAFT','PUBLISHED') NOT NULL DEFAULT 'DRAFT',
+ published_at TIMESTAMP NULL,
+ updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+ FOREIGN KEY (community_id) REFERENCES community(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE operation_log (
+ id BIGINT AUTO_INCREMENT PRIMARY KEY,
+ community_id BIGINT NULL,
+ actor_id BIGINT NOT NULL,
+ action VARCHAR(80) NOT NULL,
+ resource_type VARCHAR(60) NOT NULL,
+ resource_id BIGINT NOT NULL,
+ reason VARCHAR(500) NOT NULL,
+ created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ KEY ix_log_community(community_id,id),
+ FOREIGN KEY (community_id) REFERENCES community(id),
+ FOREIGN KEY (actor_id) REFERENCES carbon_account(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

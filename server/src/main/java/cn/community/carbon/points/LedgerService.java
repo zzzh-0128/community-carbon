@@ -12,8 +12,9 @@ import static org.springframework.http.HttpStatus.*;
 @Service
 public class LedgerService {
     private final JdbcTemplate db;
+    private final cn.community.carbon.audit.AuditService audit;
     private final CommunityApplicationService communities;
-    public LedgerService(JdbcTemplate db,CommunityApplicationService communities) {
+    public LedgerService(JdbcTemplate db,CommunityApplicationService communities,cn.community.carbon.audit.AuditService audit) { this.audit=audit;
         this.db=db;
         this.communities=communities;
     }
@@ -32,7 +33,7 @@ public class LedgerService {
             INSERT INTO points_ledger(account_id,membership_id,community_id,source_type,source_id,request_id,
               delta,balance_after,carbon_kg,theoretical_points,reason,operator_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)
             """,account,membership,community,source,sourceId,requestId,delta,after,carbon,theoretical,reason,operator);
-        return db.queryForObject("SELECT LAST_INSERT_ID()",Long.class);
+        long id=db.queryForObject("SELECT LAST_INSERT_ID()",Long.class); audit.record(operator,community,"POINT_"+source,"POINTS_LEDGER",id,reason); return id;
     }
 
     @Transactional
@@ -94,3 +95,5 @@ public class LedgerService {
         return db.queryForList(ENTRIES+" WHERE l.community_id=? ORDER BY l.id DESC",community);
     }
 }
+
+

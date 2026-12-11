@@ -28,8 +28,9 @@ public class ActivityService {
     public record EventState(String status,LocalDateTime start,LocalDateTime end,LocalDateTime deadline,long version) {}
 
     private final JdbcTemplate db;
+    private final cn.community.carbon.audit.AuditService audit;
     private final CommunityApplicationService communities;
-    public ActivityService(JdbcTemplate db,CommunityApplicationService communities) {
+    public ActivityService(JdbcTemplate db,CommunityApplicationService communities,cn.community.carbon.audit.AuditService audit) { this.audit=audit;
         this.db=db;
         this.communities=communities;
     }
@@ -58,7 +59,7 @@ public class ActivityService {
             VALUES(?,?,?,?,?,?,?,?,?,?,?)
             """,community,previous,version,rule.category().strip(),rule.unit().strip(),rule.coefficient(),rule.basis().strip(),
             rule.basePoints(),rule.pointsPerKg(),rule.dailyLimit(),rule.monthlyLimit());
-        return lastId();
+        long created=lastId();audit.record(actor,community,"RULE_SAVE","RULE",created,"保存规则版本");return created;
     }
     @Transactional
     public long saveEvent(long actor,long community,Long id,Event event) {
@@ -73,14 +74,14 @@ public class ActivityService {
                 VALUES(?,?,?,?,?,?,?,?)
                 """,community,event.ruleVersionId(),event.title().strip(),event.description().strip(),event.startsAt(),
                 event.endsAt(),event.signupDeadline(),event.proofRequirement().strip());
-            return lastId();
+            long created=lastId();audit.record(actor,community,"ACTIVITY_CREATE","ACTIVITY",created,"发布活动");return created;
         }
         lockPublished(id,community);
         db.update("""
             UPDATE activity SET rule_version_id=?,title=?,description=?,starts_at=?,ends_at=?,signup_deadline=?,proof_requirement=? WHERE id=?
             """,event.ruleVersionId(),event.title().strip(),event.description().strip(),event.startsAt(),event.endsAt(),
             event.signupDeadline(),event.proofRequirement().strip(),id);
-        return id;
+        audit.record(actor,community,"ACTIVITY_UPDATE","ACTIVITY",id,"修改活动");return id;
     }
 
     private static final String EVENT_COLUMNS="""
@@ -134,13 +135,14 @@ public class ActivityService {
         if(!LocalDateTime.now(BEIJING).isBefore(event.deadline())) throw new ResponseStatusException(CONFLICT,"报名已截止");
         db.update("INSERT INTO activity_enrollment(activity_id,community_id,membership_id,account_id) VALUES(?,?,?,?)",
             activity,membership.community(),membership.id(),actor);
-        return lastId();
+        long created=lastId();audit.record(actor,membership.community(),"ENROLL","ENROLLMENT",created,"报名活动");return created;
     }
 
     @Transactional
     public void cancel(long actor,long community,long activity) {
         communities.requireAdmin(actor,community);
         lockPublished(activity,community);
+        audit.record(actor,community,"ACTIVITY_CANCEL","ACTIVITY",activity,"取消活动");
         db.update("UPDATE activity SET status='CANCELLED' WHERE id=?",activity);
         db.update("""
             INSERT INTO resident_notice(account_id,community_id,activity_id,message)
@@ -169,3 +171,7 @@ public class ActivityService {
             """,actor);
     }
 }
+
+
+
+

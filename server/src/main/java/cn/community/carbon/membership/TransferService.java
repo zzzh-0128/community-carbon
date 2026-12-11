@@ -10,7 +10,8 @@ import static org.springframework.http.HttpStatus.*;
 @Service
 public class TransferService {
     private final JdbcTemplate db;
-    public TransferService(JdbcTemplate db) { this.db=db; }
+    private final cn.community.carbon.audit.AuditService audit;
+    public TransferService(JdbcTemplate db,cn.community.carbon.audit.AuditService audit) { this.audit=audit; this.db=db; }
     private long number(Map<String,Object> row,String key) { return ((Number)row.get(key)).longValue(); }
     private Map<String,Object> source(long actor,boolean locking) {
         var rows=db.queryForList("""
@@ -65,7 +66,7 @@ public class TransferService {
             throw new ResponseStatusException(CONFLICT,"已有待审加入或转入申请");
         long membership=number(original,"membershipId");clear(membership);
         db.update("INSERT INTO member_application(account_id,community_id,application_type,source_membership_id) VALUES(?,?,'TRANSFER',?)",actor,community,membership);
-        return db.queryForObject("SELECT LAST_INSERT_ID()",Long.class);
+        long id=db.queryForObject("SELECT LAST_INSERT_ID()",Long.class);audit.record(actor,community,"TRANSFER_APPLY","MEMBER_APPLICATION",id,"申请转入");return id;
     }
     // Called by MembershipService inside its decision transaction after locking
     // affiliation and the pending application. Any failure rolls back the decision.
@@ -86,4 +87,6 @@ public class TransferService {
         if(owner!=resident) db.update("DELETE FROM community_admin WHERE community_id=? AND account_id=?",sourceCommunity,resident);
     }
 }
+
+
 

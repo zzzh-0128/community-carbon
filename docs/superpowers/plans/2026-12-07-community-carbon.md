@@ -79,9 +79,9 @@
 
 ### 7. 安全切换社区
 
-- [ ] 在 `membership/TransferIT.java` 测试有待审申报或未完订单无法申请，申请后新增兑换会阻止审批，驳回或撤回不改变归属，并发审批与下单不能留下未结旧单。
-- [ ] 在 `membership/TransferService.java` 提供转入预览、申请、撤回及目标社区审批；`resident/src/pages/community/transfer.vue` 展示原余额及影响。通过事务内重检未完事项，关闭旧关系、取消未结束报名、归档旧账并开新账。旧账读取按本人历史关系授权，所有写操作校验当前关系。
-- [ ] 运行 TransferIT，额外断言 A→B→A 有三个独立账本，新账为零且只能在当前社区兑换。
+- [x] 在 `membership/TransferIT.java` 测试有待审申报或未完订单无法申请，申请后新增兑换会阻止审批，驳回或撤回不改变归属，并发审批与下单不能留下未结旧单。
+- [x] 在 `membership/TransferService.java` 提供转入预览、申请、撤回及目标社区审批；`resident/src/pages/community/transfer.vue` 展示原余额及影响。通过事务内重检未完事项，关闭旧关系、取消未结束报名、归档旧账并开新账。旧账读取按本人历史关系授权，所有写操作校验当前关系。
+- [x] 运行 TransferIT，额外断言 A→B→A 有三个独立账本，新账为零且只能在当前社区兑换。
 
 ### 8. 公告、统计、对账及导出
 
