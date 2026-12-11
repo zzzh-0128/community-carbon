@@ -14,7 +14,7 @@
 
 管理后台打开 http://127.0.0.1:5173，居民端打开 http://127.0.0.1:5174。后端健康检查位于 http://127.0.0.1:8080/actuator/health。运行日志保存在 `.local/logs`。
 
-首次启动后，在另一个终端运行 `Seed-LocalDemo.ps1` 创建本地演示社区、活动、奖品和体验积分。负责人账号为 `demo_owner`，居民账号为 `demo_resident`，密码见 `.local/settings.json` 的 `demoPassword`。同一份演示数据重复初始化时，初始积分按请求编号只记一次。
+首次启动后，在另一个终端运行 `Seed-LocalDemo.ps1` 创建两个本地演示社区、活动、奖品和体验积分。青禾社区负责人为 `demo_owner`，晴川社区负责人为 `demo_owner_two`，居民为 `demo_resident`。完整登录资料见 `.local/登录账号.txt`。同一份演示数据重复初始化时，初始积分按请求编号只记一次。
 
 用 `Stop-Local.ps1` 停止本项目启动的应用进程。源码修改后使用 `Start-Local.ps1 -Build` 重新构建后端。前端开发服务会自动加载源码修改。
 

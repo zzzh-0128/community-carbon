@@ -27,16 +27,19 @@ function Demo-Session($Username) {
 $operator = (Call-Api 'POST' '/sessions' '' @{ username=$settings.adminUsername; password=$settings.adminPassword }).token
 $owner = Demo-Session 'demo_owner'
 $resident = Demo-Session 'demo_resident'
-$community = @(Call-Api 'GET' '/communities' $owner $null) | Where-Object name -eq '青禾演示社区' | Select-Object -First 1
-if (!$community) {
-    $application = @(Call-Api 'GET' '/community-applications' $owner $null) | Where-Object { $_.name -eq '青禾演示社区' -and $_.status -eq 'PENDING' } | Select-Object -First 1
+function Ensure-DemoCommunity($OwnerToken, $Name, $Description) {
+    $existing = @(Call-Api 'GET' '/communities' $OwnerToken $null) | Where-Object name -eq $Name | Select-Object -First 1
+    if ($existing) { return $existing.id }
+    $application = @(Call-Api 'GET' '/community-applications' $OwnerToken $null) | Where-Object { $_.name -eq $Name -and $_.status -eq 'PENDING' } | Select-Object -First 1
     if (!$application) {
-        $application = Call-Api 'POST' '/community-applications' $owner @{ name='青禾演示社区'; description='用于本地体验活动、积分及实物兑换的演示社区'; contact='演示服务中心' }
+        $application = Call-Api 'POST' '/community-applications' $OwnerToken @{ name=$Name; description=$Description; contact='演示服务中心' }
     }
     $approved = Call-Api 'POST' ("/platform/community-applications/"+$application.id+"/decision") $operator @{ approved=$true }
-    $community = @{ id=$approved.communityId }
+    return $approved.communityId
 }
-$id = $community.id
+$id = Ensure-DemoCommunity $owner '青禾演示社区' '用于本地体验活动、积分及实物兑换的演示社区'
+$secondOwner = Demo-Session 'demo_owner_two'
+Ensure-DemoCommunity $secondOwner '晴川演示社区' '用于体验社区隔离和居民转入审批的演示社区' | Out-Null
 $membership = Call-Api 'GET' '/me/membership' $resident $null
 if (!$membership.communityId) {
     $application = $membership.pending
@@ -58,4 +61,16 @@ if (!(@(Call-Api 'GET' ($base+'/rewards') $owner $null) | Where-Object name -eq 
     Call-Api 'POST' ($base+'/rewards') $owner @{ name='环保购物袋'; description='可重复使用的社区环保购物袋'; points=10; stock=20; onShelf=$true; instructions='请到社区服务中心，出示 App 内兑换订单领取。' } | Out-Null
 }
 Call-Api 'POST' '/admin/point-adjustments' $owner @{ communityId=$id; membershipId=$membership.membershipId; delta=100; reason='本地演示初始积分'; requestId='local-demo-initial-points' } | Out-Null
-Write-Output '演示数据已就绪。负责人账号 demo_owner，居民账号 demo_resident。密码见 .local/settings.json 中的 demoPassword。'
+$accountLines = @(
+    '社区碳普惠本地登录账号',
+    '',
+    "平台运营员 $($settings.adminUsername)",
+    "密码 $($settings.adminPassword)",
+    '',
+    '青禾演示社区负责人 demo_owner',
+    '晴川演示社区负责人 demo_owner_two',
+    '演示居民 demo_resident',
+    "以上三个演示账号密码 $($settings.demoPassword)"
+)
+$accountLines | Set-Content -LiteralPath (Join-Path $PSScriptRoot '.local/登录账号.txt') -Encoding UTF8
+Write-Output '两个演示社区及账号已就绪。登录资料见 .local/登录账号.txt。'
