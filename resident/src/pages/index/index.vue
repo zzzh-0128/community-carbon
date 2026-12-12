@@ -384,7 +384,10 @@ onMounted(() => {
             </button>
           </view>
           <view class="quick-grid">
-            <button class="ui-button" @click="open('overview')">个人统计</button>
+            <button class="ui-button" @click="open('overview')">
+              <image class="quick-icon statistics-icon" src="/static/statistics.svg" mode="aspectFit" aria-hidden="true" />
+              个人统计
+            </button>
             <button class="ui-button" @click="open('claims')">
               <text class="quick-icon">✓</text>
               我的申报
