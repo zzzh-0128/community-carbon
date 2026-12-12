@@ -191,6 +191,16 @@ async function open(type: string, row?: Row) {
     quantity.value = "";
     date.value = beijingDate();
     detail.value = row || {};
+    if (type === "notices") {
+      announcements.value = [];
+      notices.value = [];
+      const [published, personal] = await Promise.all([
+        api.get<Row[]>("/me/announcements"),
+        api.get<Row[]>("/me/notices"),
+      ]);
+      announcements.value = published;
+      notices.value = personal;
+    }
     if (type === "activity")
       detail.value = await api.get(`/me/activities/${row!.id}`);
     if (type === "reward") {

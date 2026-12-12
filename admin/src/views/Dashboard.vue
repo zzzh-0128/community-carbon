@@ -4,25 +4,32 @@ import * as echarts from 'echarts'
 import { api } from '../api.js'
 const props = defineProps({ community: { type: Number, required: true } })
 const report = ref(null), chartEl = ref(null), busy = ref(false)
+const applied = ref(null)
 const today = new Date(Date.now()+28800000).toISOString().slice(0,10)
 const from = ref(new Date(Date.now()+28800000-29*86400000).toISOString().slice(0,10)), to = ref(today)
 let chart
 const base = '/admin/communities/'+props.community
-const query = () => '?from='+from.value+'&to='+to.value
+const query = range => '?from='+range.from+'&to='+range.to
 async function load() {
+  if (busy.value) return
+  const range = { from: from.value, to: to.value }
   busy.value = true
   try {
-    report.value = await api.get(base+'/reports'+query())
+    const result = await api.get(base+'/reports'+query(range))
+    report.value = result
+    applied.value = range
     await nextTick()
     chart ||= echarts.init(chartEl.value)
     chart.setOption({tooltip:{trigger:'axis'},legend:{data:['实际奖励积分','参与人数']},grid:{left:55,right:55,bottom:50},xAxis:{type:'category',data:report.value.trend.map(x=>x.date)},yAxis:[{type:'value',name:'积分'},{type:'value',name:'人数',minInterval:1}],series:[{name:'实际奖励积分',type:'line',data:report.value.trend.map(x=>x.awardedPoints)},{name:'参与人数',type:'bar',yAxisIndex:1,data:report.value.trend.map(x=>x.participants)}]})
   } catch {} finally { busy.value=false }
 }
 async function download(kind) {
+  if (!applied.value) return
+  const range = { ...applied.value }
   try {
-    const blob=await api.get(base+'/exports/'+kind+query(),{responseType:'blob'})
+    const blob=await api.get(base+'/exports/'+kind+query(range),{responseType:'blob'})
     const url=URL.createObjectURL(blob), a=document.createElement('a')
-    a.href=url;a.download=kind+'-'+from.value+'-'+to.value+'.csv';a.click();URL.revokeObjectURL(url)
+    a.href=url;a.download=kind+'-'+range.from+'-'+range.to+'.csv';a.click();URL.revokeObjectURL(url)
   } catch {}
 }
 const resize=()=>chart?.resize()
@@ -35,10 +42,11 @@ onUnmounted(()=>{window.removeEventListener('resize',resize);chart?.dispose()})
       <label>开始日期 <input v-model="from" type="date" required /></label>
       <label>结束日期 <input v-model="to" type="date" required /></label>
       <el-button native-type="submit" type="primary" :loading="busy">查询统计</el-button>
-      <el-button @click="download('ledger')">导出积分流水 CSV</el-button>
-      <el-button @click="download('orders')">导出订单 CSV</el-button>
+      <el-button :disabled="!applied || busy" @click="download('ledger')">导出积分流水 CSV</el-button>
+      <el-button :disabled="!applied || busy" @click="download('orders')">导出订单 CSV</el-button>
     </form>
     <template v-if="report">
+      <p class="applied-scope">已应用统计及导出范围：{{ applied.from }} 至 {{ applied.to }}（北京时间）</p>
       <div class="metrics">
         <article><small>当前成员</small><strong>{{ report.memberCount }}</strong></article>
         <article><small>期间开始活动</small><strong>{{ report.activityCount }}</strong></article>

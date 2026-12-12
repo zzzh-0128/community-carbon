@@ -1,17 +1,25 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { onMounted, onUnmounted, ref } from 'vue';
 import { beijingDate, type createResidentClient } from '../../api/client';
 import type { Row } from '../../api/types';
 const props=defineProps<{api:ReturnType<typeof createResidentClient>;accounts:Row[]}>();
 const report=ref<Row|null>(null), error=ref(''), busy=ref(false), membership=ref('');
 const to=ref(beijingDate()), from=ref(beijingDate(new Date(Date.now()-29*86400000)));
+const applied=ref<{from:string;to:string;membership:string}|null>(null);
+let requestVersion=0;
 async function load() {
+  const version=++requestVersion;
+  const range={from:from.value,to:to.value,membership:membership.value};
   busy.value=true;error.value='';
-  try {report.value=await props.api.get(`/me/reports?from=${from.value}&to=${to.value}${membership.value?'&membershipId='+membership.value:''}`)}
-  catch(e){error.value=(e as Error).message}finally{busy.value=false}
+  try {
+    const result=await props.api.get(`/me/reports?from=${range.from}&to=${range.to}${range.membership?'&membershipId='+range.membership:''}`);
+    if(version===requestVersion){report.value=result;applied.value=range;}
+  } catch(e){if(version===requestVersion)error.value=(e as Error).message}
+  finally{if(version===requestVersion)busy.value=false}
 }
 function choose(event:any){membership.value=event.detail.value==='0'?'':String(props.accounts[Number(event.detail.value)-1]?.membershipId||'');void load()}
 onMounted(load);
+onUnmounted(()=>{requestVersion++;});
 </script>
 <template>
   <view class="card">
@@ -28,6 +36,7 @@ onMounted(load);
     <text v-if="error" class="notice error">{{ error }}</text>
   </view>
   <view v-if="report" class="card">
+    <text class="muted applied-scope">已应用：{{ applied?.membership ? '账户 #'+applied.membership : '全部本人账户' }} · {{ applied?.from }} 至 {{ applied?.to }}</text>
     <text class="title">期间实际奖励 {{ report.awardedPoints }} 分</text>
     <text>减排 {{ report.carbonKg }} kgCO₂e · 参与活动 {{ report.activityCount }} 场</text>
     <text>已完成兑换 {{ report.completedOrders }} 笔 · 已取消 {{ report.cancelledOrders }} 笔 · 已驳回 {{ report.rejectedOrders }} 笔</text>

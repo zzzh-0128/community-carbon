@@ -68,6 +68,8 @@ class ReportingIT {
 
     @Test void awardBehaviorDatesCompletedOrdersAndCsvReconcile() throws Exception {
         var f=fixture(false);var other=fixture(false);
+        var neighbor=user(false);
+        members.decide(f.owner().id(),f.source(),members.apply(neighbor.id(),f.source()),true,null);
         LocalDate date=LocalDate.now(ActivityService.BEIJING).minusDays(2);
         var now=LocalDateTime.now(ActivityService.BEIJING);
         long rule=activities.saveRule(f.owner().id(),f.source(),null,new ActivityService.Rule("步行","公里",new BigDecimal("1.4"),"测试",2,BigDecimal.TEN,5,100));
@@ -91,12 +93,45 @@ class ReportingIT {
         assertThat(r.path("trend").get(2).path("awardedPoints").asLong()).isZero();
         assertThat(call(get("/api/me/reports"+range),other.resident(),null,200).path("awardedPoints").asLong()).isZero();
         call(get("/api/me/reports"+range+"&membershipId="+f.membership()),other.resident(),null,404);
+        var personal=call(get("/api/me/reports"+range),f.resident(),null,200);
+        assertThat(personal.path("awardedPoints").asLong()).isEqualTo(5);
+        var neighborReport=call(get("/api/me/reports"+range),neighbor,null,200);
+        assertThat(neighborReport.path("awardedPoints").asLong()).isZero();
+        assertThat(neighborReport.path("orderCount").asLong()).isZero();
+        call(get("/api/me/reports"+range+"&membershipId="+f.membership()),neighbor,null,404);
         call(get(base+"/reports?from=2026-02-03&to=2026-01-01"),f.owner(),null,400);
         var csv=mvc.perform(get(base+"/exports/orders"+range).header("Authorization",f.owner().token())).andReturn().getResponse();
         assertThat(csv.getStatus()).isEqualTo(200);
         assertThat(new String(csv.getContentAsByteArray(),java.nio.charset.StandardCharsets.UTF_8)).startsWith("\uFEFF").contains("\"'=危险,\"\"杯\"\"\n中文\"");
-        var ledgerCsv=mvc.perform(get(base+"/exports/ledger").header("Authorization",f.owner().token())).andReturn().getResponse();
+        var ledgerCsv=mvc.perform(get(base+"/exports/ledger"+range).header("Authorization",f.owner().token())).andReturn().getResponse();
         assertThat(new String(ledgerCsv.getContentAsByteArray(),java.nio.charset.StandardCharsets.UTF_8)).contains(",-10,");
+        var ledgerRows=csvRows(ledgerCsv.getContentAsByteArray());var orderRows=csvRows(csv.getContentAsByteArray());
+        assertThat(ledgerRows.getFirst()).containsKey("sourceId");
+        assertThat(ledgerRows.stream().filter(x->x.get("sourceType").equals("CLAIM")).mapToLong(x->Long.parseLong(x.get("delta"))).sum()).isEqualTo(r.path("awardedPoints").asLong());
+        assertThat(ledgerRows.stream().filter(x->x.get("sourceType").equals("CLAIM")).map(x->x.get("sourceId")).toList()).containsExactly(String.valueOf(claim));
+        for(var order:orderRows) {
+            String id=order.get("id");
+            var entries=ledgerRows.stream().filter(x->id.equals(x.get("sourceId"))&&x.get("sourceType").startsWith("REDEMPTION")).toList();
+            assertThat(entries.stream().filter(x->x.get("sourceType").equals("REDEMPTION")).count()).isEqualTo(1);
+            assertThat(entries.stream().mapToLong(x->Long.parseLong(x.get("delta"))).sum()).isEqualTo(order.get("status").equals("COMPLETED")?-10:0);
+        }
+        assertThat(orderRows.stream().filter(x->x.get("status").equals("COMPLETED")).count()).isEqualTo(r.path("completedOrders").asLong());
+        assertThat(orderRows.stream().filter(x->x.get("status").equals("CANCELLED")).count()).isEqualTo(r.path("cancelledOrders").asLong());
+    }
+    // Parse RFC-style quoted fields, including embedded commas, quotes and newlines.
+    List<Map<String,String>> csvRows(byte[] bytes) {
+        String text=new String(bytes,java.nio.charset.StandardCharsets.UTF_8).replaceFirst("^\\uFEFF","");
+        List<List<String>> rows=new ArrayList<>();List<String> row=new ArrayList<>();StringBuilder field=new StringBuilder();boolean quoted=false;
+        for(int i=0;i<text.length();i++) {
+            char ch=text.charAt(i);
+            if(ch=='"') {if(quoted&&i+1<text.length()&&text.charAt(i+1)=='"'){field.append('"');i++;}else quoted=!quoted;}
+            else if(!quoted&&ch==','){row.add(field.toString());field.setLength(0);}
+            else if(!quoted&&ch=='\n'){row.add(field.toString());rows.add(row);row=new ArrayList<>();field.setLength(0);}
+            else if(quoted||ch!='\r')field.append(ch);
+        }
+        List<Map<String,String>> result=new ArrayList<>();
+        for(int i=1;i<rows.size();i++){Map<String,String> entry=new LinkedHashMap<>();for(int j=0;j<rows.getFirst().size();j++)entry.put(rows.getFirst().get(j),rows.get(i).get(j));result.add(entry);}
+        return result;
     }
     @Test void scopedReportsExportsNoticesAndAudit() throws Exception {
         var f=fixture(false);String base="/api/admin/communities/"+f.source();

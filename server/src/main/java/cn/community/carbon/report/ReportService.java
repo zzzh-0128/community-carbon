@@ -63,8 +63,8 @@ public class ReportService {
    columns=List.of("id","accountId","membershipId","rewardName","points","instructions","status","createdAt");
    rows=db.queryForList("SELECT o.id,o.account_id AS accountId,o.membership_id AS membershipId,o.reward_name AS rewardName,o.points,o.instructions,o.status,o.created_at AS createdAt FROM reward_order o WHERE o.community_id=? AND "+day("o.created_at")+" BETWEEN ? AND ? ORDER BY o.id",community,r.from(),r.to());
   } else if(kind.equals("ledger")) {
-   columns=List.of("id","accountId","membershipId","sourceType","delta","balanceAfter","carbonKg","reason","behaviorDate","createdAt");
-   rows=db.queryForList("SELECT l.id,l.account_id AS accountId,l.membership_id AS membershipId,l.source_type AS sourceType,l.delta,l.balance_after AS balanceAfter,l.carbon_kg AS carbonKg,l.reason,c.behavior_date AS behaviorDate,l.created_at AS createdAt FROM points_ledger l LEFT JOIN carbon_claim c ON l.source_type='CLAIM' AND c.id=l.source_id WHERE l.community_id=? AND COALESCE(c.behavior_date,"+day("l.created_at")+") BETWEEN ? AND ? ORDER BY l.id",community,r.from(),r.to());
+   columns=List.of("id","accountId","membershipId","sourceType","sourceId","delta","balanceAfter","carbonKg","reason","behaviorDate","createdAt");
+   rows=db.queryForList("SELECT l.id,l.account_id AS accountId,l.membership_id AS membershipId,l.source_type AS sourceType,l.source_id AS sourceId,l.delta,l.balance_after AS balanceAfter,l.carbon_kg AS carbonKg,l.reason,c.behavior_date AS behaviorDate,l.created_at AS createdAt FROM points_ledger l LEFT JOIN carbon_claim c ON l.source_type='CLAIM' AND c.id=l.source_id WHERE l.community_id=? AND COALESCE(c.behavior_date,"+day("l.created_at")+") BETWEEN ? AND ? ORDER BY l.id",community,r.from(),r.to());
   } else throw new ResponseStatusException(NOT_FOUND);
   StringBuilder csv=new StringBuilder("\uFEFF").append(String.join(",",columns)).append("\r\n");
   for(var row:rows)csv.append(columns.stream().map(c->cell(row.get(c))).collect(Collectors.joining(","))).append("\r\n");
