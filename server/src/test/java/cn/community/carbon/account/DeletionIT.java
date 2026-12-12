@@ -41,7 +41,11 @@ class DeletionIT {
  Map<String,Object> confirmation(User u) {return Map.of("password",u.password(),"confirmation","注销账号","successors",Map.of());}
  @Test void reauthExplicitConfirmationEveryPeriodAbandonmentAndOldTokensFail() throws Exception {
   var admin=user();long c=community(admin);var u=user();long old=join(u,c,17);db.update("UPDATE membership SET ended_at=CURRENT_TIMESTAMP WHERE id=?",old);long current=join(u,c,29);
-  call(post("/api/me/deletion/preview"),u,Map.of("password","wrong"),401);
+  call(post("/api/me/deletion/preview"),u,Map.of("password","wrong"),400);
+  call(get("/api/me"),u,null,200);
+  call(post("/api/me/deletion"),u,Map.of("password","wrong","confirmation","注销账号","successors",Map.of()),400);
+  call(get("/api/me"),u,null,200);
+  call(post("/api/sessions"),null,Map.of("username",u.name(),"password","wrong"),401);
   var preview=call(post("/api/me/deletion/preview"),u,Map.of("password",u.password()),200); assertThat(preview.path("accounts")).hasSize(2);
   call(post("/api/me/deletion"),u,Map.of("password",u.password(),"confirmation","","successors",Map.of()),400);
   call(post("/api/me/deletion"),u,confirmation(u),204);

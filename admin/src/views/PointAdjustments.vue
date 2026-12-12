@@ -6,6 +6,8 @@ const props = defineProps({ community: { type: Number, required: true } })
 const accounts = ref([]), entries = ref([]), dialog = ref(false), busy = ref(false)
 const form = reactive({ membershipId: null, delta: '', reason: '' })
 const requestId = ref('')
+const sourceTitles = { CLAIM: '活动奖励', MANUAL: '人工调整', REDEMPTION: '奖品兑换', REDEMPTION_REFUND: '兑换退回', ACCOUNT_ABANDONMENT: '注销余额放弃' }
+const sourceTitle = row => (sourceTitles[row.sourceType] || row.sourceType) + (row.sourceId == null ? '' : ' #' + row.sourceId)
 const active = computed(() => accounts.value.filter(row => row.active))
 const chosen = computed(() => accounts.value.find(row => row.membershipId === form.membershipId))
 async function load() {
@@ -46,7 +48,7 @@ onMounted(() => load().catch(() => {}))
     <div class="panel-head"><h2>积分流水</h2><el-button @click="load().catch(()=>{})">刷新</el-button></div>
     <el-table :data="entries" empty-text="暂无积分流水">
       <el-table-column prop="id" label="流水号" width="90" /><el-table-column prop="membershipId" label="账本" width="80" />
-      <el-table-column label="业务来源" min-width="120"><template #default="{row}">{{ row.sourceType==='CLAIM'?'申报 #'+row.sourceId:'人工调分' }}</template></el-table-column>
+      <el-table-column label="业务来源" min-width="120"><template #default="{row}">{{ sourceTitle(row) }}</template></el-table-column>
       <el-table-column prop="delta" label="收支（分）" width="100" /><el-table-column prop="balanceAfter" label="入账后余额" width="110" />
       <el-table-column prop="carbonKg" label="减排 kgCO₂e" width="130" /><el-table-column prop="theoreticalPoints" label="理论积分" width="100" />
       <el-table-column prop="reason" label="入账理由" min-width="180" /><el-table-column prop="basis" label="系数依据" min-width="150" />

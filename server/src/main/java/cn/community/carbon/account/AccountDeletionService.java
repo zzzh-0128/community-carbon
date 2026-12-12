@@ -20,7 +20,12 @@ public class AccountDeletionService {
  private long number(Map<String,Object> row,String key){return ((Number)row.get(key)).longValue();}
  private void verify(long actor,String password){
   if(!"RESIDENT".equals(db.queryForObject("SELECT role FROM carbon_account WHERE id=? FOR SHARE",String.class,actor)))throw new ResponseStatusException(FORBIDDEN,"平台账号不支持居民端注销");
-  accounts.verifyPassword(actor,password);
+  try {accounts.verifyPassword(actor,password);}
+  catch(ResponseStatusException ex){
+   // ActiveAccounts.lock already validated this session; a failed challenge is recoverable.
+   if(ex.getStatusCode().value()==UNAUTHORIZED.value())throw new ResponseStatusException(BAD_REQUEST,ex.getReason());
+   throw ex;
+  }
  }
  private List<Map<String,Object>> candidates(long community,long actor){return db.queryForList("""
   SELECT u.id,u.display_name AS displayName,u.username FROM community_admin a JOIN carbon_account u ON u.id=a.account_id

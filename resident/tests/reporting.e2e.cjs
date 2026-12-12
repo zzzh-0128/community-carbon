@@ -25,10 +25,31 @@ async function resident(){
  await call(`/admin/communities/${o.community}/member-applications/${application.id}/decision`,o.token,'POST',{approved:true});
  const context=await browser.newContext({viewport:{width:390,height:844}}),page=await context.newPage();page.setDefaultTimeout(8000);
  await page.goto(residentUrl);await page.locator('input').nth(0).fill(username);await page.locator('input').nth(1).fill(password);await button(page,'登录').click();await page.locator('.balance').waitFor();
- return {...o,page,context};
+ return {...o,page,context,userToken:token,password};
 }
 async function admin(){const context=await browser.newContext({acceptDownloads:true}),page=await context.newPage();page.setDefaultTimeout(8000);await page.goto(adminUrl);await page.locator('input').nth(0).fill('demo_owner');await page.locator('input').nth(1).fill(settings.demoPassword);await page.getByRole('button',{name:'登录',exact:true}).click();await page.locator('.metrics').waitFor();return {page,context};}
 const deferred=()=>{let resolve;const promise=new Promise(r=>resolve=r);return {promise,resolve}};
+
+test('wrong deletion password preserves the resident session and allows preview retry',async()=>{
+ const f=await resident();
+ try{
+  await f.page.locator('.bottom-nav uni-button').filter({hasText:'我的'}).click();
+  await f.page.locator('uni-button').filter({hasText:'注销账号'}).click();
+  const password=f.page.locator('input').nth(0);
+  await password.fill('wrong');
+  const rejected=f.page.waitForResponse(r=>r.url().endsWith('/api/me/deletion/preview')&&r.request().method()==='POST');
+  await button(f.page,'验证并查看注销事项').click();
+  assert.equal((await rejected).status(),400);
+  await f.page.getByRole('alert').waitFor();
+  await password.waitFor({state:'visible'});
+  await call('/me',f.userToken);
+  await password.fill(f.password);
+  const retried=f.page.waitForResponse(r=>r.url().endsWith('/api/me/deletion/preview')&&r.request().method()==='POST');
+  await button(f.page,'验证并查看注销事项').click();
+  assert.equal((await retried).status(),200);
+  await f.page.getByText('各期社区积分账户',{exact:true}).waitFor();
+ }finally{await f.context.close()}
+});
 
 test('active resident reopens announcements after publication and deletion',async()=>{
  const f=await resident();let id;const title='公告回归 '+randomUUID();
@@ -38,8 +59,16 @@ test('active resident reopens announcements after publication and deletion',asyn
   await call(`/admin/communities/${f.community}/announcements/${id}/publish`,f.token,'POST');
   await f.page.locator('uni-button').filter({hasText:'社区公告'}).click();await f.page.getByText(title,{exact:true}).waitFor();
   await button(f.page,'返回').click();await call(`/admin/communities/${f.community}/announcements/${id}`,f.token,'DELETE');id=null;
+  const refreshed=f.page.waitForResponse(r=>r.url().endsWith('/api/me/announcements')&&r.request().method()==='GET');
+  const personal=f.page.waitForResponse(r=>r.url().endsWith('/api/me/notices')&&r.request().method()==='GET');
   await f.page.locator('uni-button').filter({hasText:'社区公告'}).click();await f.page.getByText('当前社区公告',{exact:true}).waitFor();
-  // Wait for entry fetch to finish before proving the stale notice has disappeared.
+  const response=await refreshed;
+  assert.equal(response.status(),200);
+  assert.ok(!(await response.json()).some(notice=>notice.title===title));
+  await response.finished();
+  assert.equal((await personal).status(),200);
+  await (await personal).finished();
+  await f.page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   await f.page.waitForFunction(t=>!document.body.innerText.includes(t),title);
  }finally{if(id)await call(`/admin/communities/${f.community}/announcements/${id}`,f.token,'DELETE');await f.context.close()}
 });
