@@ -42,6 +42,7 @@ public class RedemptionService {
     private long lockResident(long actor) {
         var rows=db.queryForList("SELECT membership_id FROM resident_affiliation WHERE account_id=? FOR UPDATE",actor);
         if(rows.isEmpty()) throw new ResponseStatusException(FORBIDDEN);
+        cn.community.carbon.account.ActiveAccounts.require(db,actor);
         Object membership=rows.getFirst().get("membership_id");
         return membership==null?0:((Number)membership).longValue();
     }

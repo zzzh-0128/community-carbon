@@ -69,7 +69,7 @@ public class AccountService {
     }
 
     public long authenticate(String username, String password) {
-        var accounts = db.query("SELECT id, password_hash FROM carbon_account WHERE username = ?",
+        var accounts = db.query("SELECT id, password_hash FROM carbon_account WHERE username = ? AND deleted_at IS NULL",
             (rs, row) -> new LoginAccount(rs.getLong(1), rs.getString(2)), username);
         String hash = accounts.isEmpty() ? absentAccountHash : accounts.getFirst().passwordHash();
         if (password.getBytes(StandardCharsets.UTF_8).length > 72 || !encoder.matches(password, hash) || accounts.isEmpty()) {
@@ -89,12 +89,28 @@ public class AccountService {
     }
 
     public Profile profile(long id) {
-        return db.query(PROFILE_COLUMNS + " WHERE id = ?", AccountService::mapProfile, id).stream()
+        return db.query(PROFILE_COLUMNS + " WHERE id = ? AND deleted_at IS NULL", AccountService::mapProfile, id).stream()
             .findFirst().orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
     }
 
+    @org.springframework.transaction.annotation.Transactional
     public Profile updateDisplayName(long id, String name) {
+        cn.community.carbon.account.ActiveAccounts.lock(db,id);
         db.update("UPDATE carbon_account SET display_name = ? WHERE id = ?", name.strip(), id);
         return profile(id);
+    }
+
+    public void verifyPassword(long id,String password) {
+        var hashes=db.queryForList("SELECT password_hash FROM carbon_account WHERE id=? AND deleted_at IS NULL FOR SHARE",String.class,id);
+        if(password==null || password.getBytes(StandardCharsets.UTF_8).length>72 || hashes.isEmpty() || !encoder.matches(password,hashes.getFirst()))
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,"密码验证失败");
+    }
+    @org.springframework.transaction.annotation.Transactional
+    public String login(String username,String password) {
+        long id=authenticate(username,password);
+        cn.community.carbon.account.ActiveAccounts.lock(db,id);
+        verifyPassword(id,password);
+        cn.dev33.satoken.stp.StpUtil.login(id);
+        return cn.dev33.satoken.stp.StpUtil.getTokenValue();
     }
 }

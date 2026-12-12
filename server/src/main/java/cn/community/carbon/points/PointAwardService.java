@@ -33,6 +33,7 @@ public class PointAwardService {
         communities.requireAdmin(actor,community);
         // Same first lock as claim submission, withdrawal, transfers and future redemption.
         Long current=db.queryForObject("SELECT membership_id FROM resident_affiliation WHERE account_id=? FOR UPDATE",Long.class,account);
+        cn.community.carbon.account.ActiveAccounts.require(db,account);
         Claim c=db.queryForObject("""
             SELECT account_id,community_id,membership_id,status,category,behavior_date,quantity,coefficient,
               base_points,points_per_kg,daily_limit,monthly_limit FROM carbon_claim WHERE id=? FOR UPDATE

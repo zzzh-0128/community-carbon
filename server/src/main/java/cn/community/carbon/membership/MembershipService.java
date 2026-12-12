@@ -24,6 +24,7 @@ public class MembershipService {
     private void lockResident(long resident) {
         if (db.queryForList("SELECT account_id FROM resident_affiliation WHERE account_id=? FOR UPDATE", Long.class, resident).isEmpty())
             throw new ResponseStatusException(NOT_FOUND);
+        cn.community.carbon.account.ActiveAccounts.require(db,resident);
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)

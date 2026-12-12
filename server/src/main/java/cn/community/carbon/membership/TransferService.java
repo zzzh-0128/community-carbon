@@ -45,6 +45,7 @@ public class TransferService {
     }
     private void lockResident(long actor) {
         db.queryForObject("SELECT account_id FROM resident_affiliation WHERE account_id=? FOR UPDATE",Long.class,actor);
+        cn.community.carbon.account.ActiveAccounts.require(db,actor);
     }
     @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
     public Map<String,Object> preview(long actor,long community) {

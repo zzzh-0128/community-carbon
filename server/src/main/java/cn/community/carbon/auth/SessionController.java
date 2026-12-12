@@ -30,8 +30,7 @@ public class SessionController {
 
     @PostMapping("/sessions")
     public Session login(@Valid @RequestBody Credentials request) {
-        StpUtil.login(accounts.authenticate(request.username(), request.password()));
-        return new Session(StpUtil.getTokenValue());
+        return new Session(accounts.login(request.username(), request.password()));
     }
 
     @DeleteMapping("/sessions/current")

@@ -13,7 +13,7 @@ let browser;
 before(async()=>{browser=await chromium.launch({executablePath:process.env.CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true})});
 after(async()=>{await browser?.close()});
 async function call(path,token='',method='GET',body){
- const r=await fetch(api+'/api'+path,{method,headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});
+ const r=await fetch(api+'/api'+path,{method,headers:{...(token?{Authorization:'Bearer '+token}:{}),'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});
  assert.ok(r.ok,method+' '+path+': '+r.status);return r.status===204?null:r.json();
 }
 const button=(page,text)=>page.locator('uni-button').filter({hasText:new RegExp('^\\s*'+text+'\\s*$')});

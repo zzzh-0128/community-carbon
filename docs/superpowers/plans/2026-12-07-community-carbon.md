@@ -85,9 +85,9 @@
 
 ### 8. 公告、统计、对账及导出
 
-- [ ] 在 `report/ReportingIT.java` 用两个社区、完成及取消订单构造固定样本。断言实际发分量等于奖励流水、完成兑换不计取消、居民仅见本人统计、跨社区导出被拒。
-- [ ] 创建 `report/ReportController.java`、`notice/NoticeService.java`、`V6__notices_audit.sql`，接入各业务的操作日志。实现社区公告、个人和社区时间范围看板、积分流水和订单导出；成员数标注统计时点、趋势按行为发生日聚合。
-- [ ] 在 `admin/src/views/Dashboard.vue`、`Announcements.vue`、`OperationLogs.vue` 和 `resident/src/pages/overview/index.vue` 接入报表与公告，运行 ReportingIT 并将导出和图表与样本核对。
+- [x] 在 `report/ReportingIT.java` 用两个社区、完成及取消订单构造固定样本。断言实际发分量等于奖励流水、完成兑换不计取消、居民仅见本人统计、跨社区导出被拒。
+- [x] 创建 `report/ReportController.java`、`notice/NoticeService.java`、`V6__notices_audit.sql`，接入各业务的操作日志。实现社区公告、个人和社区时间范围看板、积分流水和订单导出；成员数标注统计时点、趋势按行为发生日聚合。
+- [x] 在 `admin/src/views/Dashboard.vue`、`Announcements.vue`、`OperationLogs.vue` 和 `resident/src/pages/overview/index.vue` 接入报表与公告，运行 ReportingIT 并将导出和图表与样本核对。
 
 ### 9. 居民注销与凭证清理
 

@@ -110,6 +110,7 @@ public class ActivityService {
     // All resident writes acquire this row before the activity or claim row.
     public Membership lockMembership(long actor) {
         var ids=db.queryForList("SELECT membership_id FROM resident_affiliation WHERE account_id=? FOR UPDATE",Long.class,actor);
+        cn.community.carbon.account.ActiveAccounts.require(db,actor);
         if(ids.isEmpty() || ids.getFirst()==null) throw new ResponseStatusException(FORBIDDEN,"请先加入社区");
         long id=ids.getFirst();
         long community=db.queryForObject("SELECT community_id FROM membership WHERE id=?",Long.class,id);

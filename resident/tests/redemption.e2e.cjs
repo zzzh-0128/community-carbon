@@ -31,7 +31,7 @@ async function call(path, token = "", method = "GET", body) {
   const response = await fetch(api + "/api" + path, {
     method,
     headers: {
-      Authorization: "Bearer " + token,
+      ...(token ? { Authorization: "Bearer " + token } : {}),
       "Content-Type": "application/json",
     },
     body: body === undefined ? undefined : JSON.stringify(body),

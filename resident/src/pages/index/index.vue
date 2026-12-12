@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
+import DeletePanel from "../account/delete.vue";
 import TransferPanel from "../community/transfer.vue";
 import OverviewPanel from "../overview/index.vue";
 import {
@@ -58,6 +59,7 @@ const detailTitles: Record<string, string> = {
   notices: "社区公告",
   overview: "个人统计",
   profile: "个人资料",
+  delete: "注销账号",
 };
 const pageTitle = computed(() =>
   detail.value ? detailTitles[detailType.value] : tab.value,
@@ -67,6 +69,7 @@ const sourceTitles: Record<string, string> = {
   REDEMPTION: "奖品兑换",
   REDEMPTION_REFUND: "兑换退回",
   MANUAL: "人工调整",
+  ACCOUNT_ABANDONMENT: "注销余额放弃",
 };
 const sourceTitle = (source: string) => sourceTitles[source] || source;
 const communityName = computed(
@@ -485,6 +488,7 @@ onMounted(() => {
           </view>
           <view class="card menu">
             <button class="ui-button" @click="open('overview')">个人统计<text>›</text></button>
+            <button class="ui-button" @click="open('delete')">注销账号<text>›</text></button>
             <button class="ui-button" @click="open('profile')">
               个人资料
               <text>›</text>
@@ -842,6 +846,7 @@ onMounted(() => {
             </button>
           </view>
         </template>
+        <DeletePanel v-if="detailType === 'delete'" :api="api" />
         <OverviewPanel v-if="detailType === 'overview'" :api="api" :accounts="ledger.accounts" />
         <template v-if="detailType === 'notices'">
           <text class="title spaced">当前社区公告</text>

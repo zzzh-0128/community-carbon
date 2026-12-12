@@ -21,6 +21,7 @@ public class CommunityApplicationService {
     public CommunityApplicationService(JdbcTemplate db,cn.community.carbon.audit.AuditService audit) { this.audit=audit; this.db = db; }
 
     public void requireAdmin(long actor, long community) {
+        if(db.queryForList("SELECT id FROM carbon_account WHERE id=? AND deleted_at IS NULL",Long.class,actor).isEmpty())throw new ResponseStatusException(UNAUTHORIZED);
         if (db.queryForList("SELECT 1 FROM community_admin WHERE account_id=? AND community_id=?", actor, community).isEmpty())
             throw new ResponseStatusException(FORBIDDEN);
     }
@@ -52,6 +53,7 @@ public class CommunityApplicationService {
 
     @Transactional
     public long apply(long actor, String name, String description, String contact) {
+        cn.community.carbon.account.ActiveAccounts.lock(db,actor);
         db.update("INSERT INTO community_application(applicant_id,name,description,contact) VALUES(?,?,?,?)",
                 actor, name.strip(), description.strip(), contact.strip());
         long id=lastId();audit.record(actor,null,"COMMUNITY_APPLY","COMMUNITY_APPLICATION",id,"申请入驻");return id;
@@ -60,6 +62,9 @@ public class CommunityApplicationService {
     @Transactional
     public Map<String,Long> decide(long actor, long application, boolean approved, String reason) {
         requirePlatform(actor);
+        var applicants=db.queryForList("SELECT applicant_id FROM community_application WHERE id=?",Long.class,application);
+        if(applicants.isEmpty())throw new ResponseStatusException(NOT_FOUND);
+        cn.community.carbon.account.ActiveAccounts.lock(db,applicants.getFirst());
         var rows = db.queryForList("SELECT status,applicant_id FROM community_application WHERE id=? FOR UPDATE", application);
         if (rows.isEmpty()) throw new ResponseStatusException(NOT_FOUND);
         if (!"PENDING".equals(rows.getFirst().get("status"))) throw new ResponseStatusException(CONFLICT);

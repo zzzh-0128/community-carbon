@@ -45,6 +45,7 @@ public class LedgerService {
         if(members.isEmpty()) throw new ResponseStatusException(NOT_FOUND);
         long resident=members.getFirst();
         var current=db.queryForObject("SELECT membership_id FROM resident_affiliation WHERE account_id=? FOR UPDATE",Long.class,resident);
+        cn.community.carbon.account.ActiveAccounts.require(db,resident);
         var previous=db.queryForList("SELECT id,membership_id,delta,reason FROM points_ledger WHERE community_id=? AND request_id=? FOR UPDATE",community,request);
         if(!previous.isEmpty()) {
             var entry=previous.getFirst();
