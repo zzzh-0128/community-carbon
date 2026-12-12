@@ -2,9 +2,9 @@
 
 > 执行者按任务勾选。逐项独立开发和复核使用 superpowers:subagent-driven-development，同一会话连续实施使用 superpowers:executing-plans。
 
-**交付目标**　居民用 iPhone 或 Android 手机完成低碳活动报名、凭证上传、积分入账和奖品领取。社区独立运营，支持转社区，两个移动平台均有可复现的签名发布流程。
+**交付目标**　本机运行后端、社区管理后台与居民 H5，完成报名、凭证上传、积分入账、兑换领取、转社区、报表和注销。保留跨平台工程；iPhone/Android 真机、签名包和商店发布后续另行验收。
 
-**架构与技术栈**　Spring Boot、MyBatis-Plus、MySQL 和 Sa-Token 组成单体后端。uni-app + Vue 3 居民端和 Vue 3 + Element Plus、Axios、ECharts 后台共用 HTTPS API。Maven、Vite、Git 用于构建和版本管理，Nginx 提供 HTTPS 入口。
+**架构与技术栈**　Spring Boot、MyBatis-Plus、MySQL 和 Sa-Token 组成单体后端。uni-app + Vue 3 居民端和 Vue 3 + Element Plus、Axios、ECharts 后台通过本地开发代理共用 API。Maven Wrapper、Vite、Git 用于构建和版本管理；公网 HTTPS/Nginx 留待后续发布。
 
 **设计依据**　[已确认的首版设计稿](../specs/2026-12-07-community-carbon-design.md)
 
@@ -23,11 +23,11 @@
 | `server/` | Maven Wrapper、后端、增量数据库迁移和真实数据库集成测试 |
 | `admin/` | 平台运营及社区管理网页，按角色显示业务入口 |
 | `resident/` | uni-app 手机端，页面、会话、图片上传及请求重试 |
-| `deploy/`、`release/` | Nginx、服务配置示例、构建说明、真机和商店发布记录 |
+| 根目录脚本、`docs/`、`release/` | 本地启停、配置示例、隐私说明、验收记录与后续设备/发布范围 |
 
-下文 Java 文件相对 `server/src/main/java/cn/community/carbon/`，测试类相对 `server/src/test/java/cn/community/carbon/`，迁移脚本放在 `server/src/main/resources/db/migration/`。拟采用 JDK 21 和 Maven Wrapper；首次搭建时验证 Spring Boot、MyBatis-Plus 和 Sa-Token 的兼容组合后锁定版本。前端提交依赖锁文件。当前目录尚无 Git 仓库，实施时初始化本地版本管理。
+下文 Java 文件相对 `server/src/main/java/cn/community/carbon/`，测试类相对 `server/src/test/java/cn/community/carbon/`，迁移脚本放在 `server/src/main/resources/db/migration/`。采用 JDK 21、Node 22、MySQL 8 和 Maven Wrapper，前端提交依赖锁文件。具体版本和本地环境步骤见根目录 README。
 
-每项按三个复核点推进：先写表中指定测试，运行并记录预期失败；再实现接口及界面；最后重跑测试，通过后单独提交。后端在 `server/` 运行 `.\mvnw.cmd "-Dtest=测试类名" test`。前端在对应项目运行 `npm run test:unit`，后台另运行 `npm run build`，居民端运行 `npm run build:app` 检查 App 资源编译，签名安装包在任务 10 验证。
+每项按三个复核点推进：先写指定测试并记录预期失败，再实现接口及界面，最后重跑测试并复核。后端在 `server/` 运行 `.\mvnw.cmd "-Dtest=测试类名" test`，全量运行 `.\mvnw.cmd verify`。前端在对应项目运行 `npm.cmd test`，后台另运行 `npm.cmd run build`；居民端执行类型检查、H5 与 App 资源编译。签名安装包不在当前任务 10 范围内。
 
 ## 优先复核的五个边界
 
@@ -37,7 +37,7 @@
 | 弱网重试下单，或两人争最后一件奖品 | 同请求返回同订单，库存最多成功扣一次，任务 5 |
 | 转入审批和原社区兑换同时发生 | 两者按归属锁串行，只有符合前置条件的操作可提交，任务 7 |
 | 跨社区猜测资源编号、图片或导出地址 | 服务端拒绝访问，任务 3、8 |
-| 注销与发放并发，或图片物理清理失败 | 订单只进入一个终态，图片访问立即失效，物理清理可重试，任务 9 |
+| 注销与发放并发，或图片删除失败 | 订单只进入一个终态；MySQL 图片与注销同事务，失败整体回滚后重试，任务 9 |
 
 ## 任务与验收
 
@@ -75,7 +75,7 @@
 
 - [x] 在 `resident/tests/resident-flow.test.ts` 覆盖未加入社区、照片权限被拒后选图重试、兑换超时继续沿用原请求编号、退出后清掉会话。
 - [x] 建立 `resident/src/pages.json`、`manifest.json`（同在 src 下）、`resident/src/api/client.ts`，实现注册与个人资料、社区申请、活动列表及详情、报名申报、审核状态、积分流水、奖品、订单和领取状态页面。首页显示当前社区；后端返回的实际入账额用于结果页。
-- [x] 运行两个前端的单元测试及资源构建；配置测试服务地址，在 iPhone、Android 各走一次报名至领取，保存系统版本、构建编号和订单编号。缺少设备时先完成其余验证，将对应真机项保留待测。
+- [x] 运行两个前端单元测试和资源构建，在 Chrome 手机尺寸窗口联调报名至领取。按本地交付调整提供局域网手机访问说明；iPhone、Android 真机未测，独立记录为后续范围。
 
 ### 7. 安全切换社区
 
@@ -86,25 +86,26 @@
 ### 8. 公告、统计、对账及导出
 
 - [x] 在 `report/ReportingIT.java` 用两个社区、完成及取消订单构造固定样本。断言实际发分量等于奖励流水、完成兑换不计取消、居民仅见本人统计、跨社区导出被拒。
-- [x] 创建 `report/ReportController.java`、`notice/NoticeService.java`、`V6__notices_audit.sql`，接入各业务的操作日志。实现社区公告、个人和社区时间范围看板、积分流水和订单导出；成员数标注统计时点、趋势按行为发生日聚合。
+- [x] 创建 `report/ReportController.java`、`notice/NoticeService.java`、`V7__notices_audit.sql`，接入各业务的操作日志。实现社区公告、个人和社区时间范围看板、积分流水和订单导出；成员数标注统计时点、趋势按行为发生日聚合。
 - [x] 在 `admin/src/views/Dashboard.vue`、`Announcements.vue`、`OperationLogs.vue` 和 `resident/src/pages/overview/index.vue` 接入报表与公告，运行 ReportingIT 并将导出和图表与样本核对。
 
 ### 9. 居民注销与凭证清理
 
-- [ ] 在 `account/DeletionIT.java` 验证重新认证、预览各期余额和未完事项、重复确认、注销与领取并发、存储清理失败后重试。
-- [ ] 实现 `account/AccountDeletionService.java`、`V7__deletion_cleanup.sql`、`resident/src/pages/account/delete.vue`。事务内撤回未结申请、取消未领取订单并退分退库存、记录余额放弃、解除归属、使会话和授权读取失效。去标识账务记录并清理个人资料，持久化图片删除任务，按发布方确定的必要留存期限配置清理策略。
-- [ ] 运行 DeletionIT，复验旧令牌和图片链接失效、清理任务可恢复、历史合计可对账。对照实际处理生成隐私说明。
+- [x] 在 `account/DeletionIT.java` 验证重新认证、预览各期余额和未完事项、重复确认、注销与领取并发、清理事务数据库错误后整体回滚及重试。
+- [x] 实现 `account/AccountDeletionService.java`、`V8__deletion_cleanup.sql`、`resident/src/pages/account/delete.vue`。事务内撤回未结申请、取消未领取订单并退分退库存、记录余额放弃、解除归属、使会话和授权读取失效。负责人须明确选择现有有效管理员接任。去标识账务并清理个人资料，MySQL InnoDB 图片在同一事务删除；失败整体回滚后重试。本地不配置虚构法律留存期限，外部存储清理队列留待存储方案变化时实现。
+- [x] 运行 DeletionIT，复验旧令牌和图片链接失效、删除失败回滚后可重试、历史合计可对账。对照实际处理生成 `docs/local-privacy.md`。
 
 ### 10. 本地启动、集成验收与交付
 
-- [ ] 建立 `deploy/nginx.conf`、`deploy/env.example`、`release/device-checklist.md`、`release/store-submission.md`。在隔离环境从空库部署 HTTPS 服务与管理后台，完成备份恢复，重跑后端全套 `.\mvnw.cmd verify`、前端测试和构建。
-- [ ] 用发布方标识和签名配置生成 iOS 构建和 Android 签名包。iOS 上传 TestFlight；Android 依渠道生成 APK 或 AAB，验证签名、安装或测试分发。复核正式包指向正式服务，记录构建号与提交版本。
-- [ ] 在两类真机验证登录、选图权限拒绝与恢复、弱网、兑换、转社区、历史账本和注销。商店材料包含截图、支持与隐私链接、数据披露、可用审核账号及示例社区。核实发布地区、具体商店、账号授权和适用要求后，由获授权发布方提交，分别跟踪受理、审核结果和可下载链接。
+- [x] 核对 `Start-Local.ps1`、`Stop-Local.ps1`、`Seed-LocalDemo.ps1`，补齐 README 配置示例、启动/停止/重建步骤、两个演示社区与私有登录资料位置，记录端口、测试库隔离、依赖版本和故障排查；不提交真实凭证。
+- [x] 在隔离数据库验证 V1–V8 空库迁移与备份恢复，重跑后端完整 verify、管理端测试/构建、居民端测试/类型/H5/App 资源构建及已有浏览器回归，由 root 执行宿主检查和进程启停。
+- [x] 实际浏览器核对活动申报、积分、兑换领取、转社区与历史账本、公告报表导出和注销，记录证据并保持本地三服务可访问。当前不部署公网 HTTPS、不制作签名包、不提交商店；真机及发布状态见 `release/deferred-publishing.md`。
 
 ## 里程碑
 
-任务 1–6 交付可操作的双端兑换流程，任务 7–9 完成已确认的社区运营与账号生命周期，任务 10 完成发布验收。Windows 可先搭建后端和两个前端；JDK 21、测试库连接、移动构建工具、真机和商店账号在首次使用前分别验证。任务 1、2 已通过独立复核。最近一次回归包含 8 项 MySQL 集成测试，后台另有 2 项导航测试，Vite 生产构建已通过。已在 Chrome 通过真实后端走通负责人提交入驻、平台审批、管理员审核居民加入，并核对了新账户余额为零。双端真机验收待执行。
+任务 1–6 交付可操作的本地活动兑换流程，任务 7–9 完成社区运营与账号生命周期，任务 10 完成本地整体验收。2026 年 12 月 12 日后端完整 verify 已通过 45 项 MySQL 集成测试及 JAR 构建；管理端 2 项测试/构建，居民端 5 项测试、类型检查、H5/App 资源编译通过。V1–V8 空库启动及 22 表备份恢复校验通过。浏览器业务和回归证据见 `release/local-acceptance.md`。真机、签名和商店状态不计入当前完成项。
 
 ## 2026 年 12 月 9 日执行调整
 
-依用户最新指示，任务 6 改为居民端 uni-app 本地 H5 预览，在电脑浏览器完成真实业务联调并提供局域网 iPhone 访问方式。任务 10 当前实施本地启动脚本、开发数据与操作说明、后端全套测试及两个前端构建和浏览器完整流程验收。原任务中的发布与签名步骤保留作为后续工作，当前交付按本节验收。任务 5 已通过 8 项兑换回归和复审，之前全量回归 29 项通过，最新修复新增了同管理员并发订单用例。
+依用户最新指示，任务 6 改为居民端 uni-app 本地 H5 预览，在电脑浏览器完成真实业务联调并提供局域网手机访问方式。任务 10 实施本地启动、开发数据与操作说明、数据库恢复、全套检查和浏览器整体验收；原发布与签名要求移至后续范围。最新结果以 `release/local-acceptance.md` 为准。
+

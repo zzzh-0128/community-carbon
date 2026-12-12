@@ -1,0 +1,11 @@
+{
+  "javaHome": "C:/tools/jdk-21",
+  "mysqlHome": "C:/tools/mysql-8",
+  "databaseUrl": "jdbc:mysql://127.0.0.1:3306/carbon_local",
+  "databaseUser": "carbon_local",
+  "databasePassword": "<填写本机数据库密码>",
+  "adminUsername": "platform_operator",
+  "adminPassword": "<填写平台运营员密码>",
+  "demoPassword": "",
+  "managedMysqlData": null
+}
