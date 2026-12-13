@@ -3,7 +3,7 @@ $ErrorActionPreference = 'Stop'
 $repo = $PSScriptRoot
 $settingsPath = Join-Path $repo '.local/settings.json'
 if (!(Test-Path -LiteralPath $settingsPath)) {
-    throw '缺少本地配置文件 .local/settings.json，请先补齐数据库和运行环境配置。'
+    throw '请先按照 README 配置 .local/settings.json。'
 }
 $settings = Get-Content -Raw -Encoding UTF8 -LiteralPath $settingsPath | ConvertFrom-Json
 $env:JAVA_HOME = $settings.javaHome
