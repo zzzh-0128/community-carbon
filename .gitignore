@@ -1,4 +1,5 @@
 .superpowers/
+.idea/
 .local/
 target/
 node_modules/
